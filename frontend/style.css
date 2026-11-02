@@ -1071,3 +1071,197 @@ html.light {
     border-radius: 14px;
     padding: 8px 16px;
   }
+
+/* =============================================
+   SKELETON LOADERS
+   ============================================= */
+.skeleton {
+  background: var(--glass-bg);
+  border-radius: var(--radius);
+  overflow: hidden;
+  position: relative;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255,255,255,.07) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite;
+}
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+.sk-movie-card {
+  width: 180px; height: 290px;
+  border-radius: 16px;
+  flex-shrink: 0;
+}
+.sk-venue-card {
+  height: 170px; border-radius: 20px; margin-bottom: 1.4rem;
+}
+.sk-ticket-row {
+  height: 80px; border-radius: 14px; margin-bottom: .8rem;
+}
+.sk-text {
+  height: 14px; border-radius: 6px; margin-bottom: .5rem;
+}
+.sk-text.short { width: 40%; }
+.sk-text.med   { width: 65%; }
+.sk-text.full  { width: 100%; }
+
+/* =============================================
+   MOBILE BOTTOM NAV
+   ============================================= */
+.sp-mob-nav {
+  display: none;
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 200;
+  background: rgba(8,12,22,.97);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--glass-border);
+  padding: .5rem 0 calc(.5rem + env(safe-area-inset-bottom));
+  justify-content: space-around;
+  align-items: center;
+}
+@media (max-width: 768px) {
+  .sp-mob-nav { display: flex; }
+  body { padding-bottom: 64px; }
+}
+.sp-mob-nav a {
+  display: flex; flex-direction: column; align-items: center; gap: .18rem;
+  text-decoration: none;
+  color: var(--muted);
+  font-size: .65rem; font-weight: 600; letter-spacing: .04em;
+  padding: .3rem .8rem; border-radius: 10px;
+  transition: color .2s;
+}
+.sp-mob-nav a.active, .sp-mob-nav a:hover { color: #93c5fd; }
+.sp-mob-nav a svg { width: 22px; height: 22px; }
+
+/* =============================================
+   VIEW TRANSITIONS (page fades)
+   ============================================= */
+@keyframes sp-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes sp-fade-out {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(-6px); }
+}
+::view-transition-old(root) {
+  animation: sp-fade-out .22s ease forwards;
+}
+::view-transition-new(root) {
+  animation: sp-fade-in  .22s ease forwards;
+}
+
+/* =============================================
+   LIVE PRICE BAR (seat selection)
+   ============================================= */
+#priceSummaryBar {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 55;
+  background: rgba(8,12,22,.97);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(96,165,250,.2);
+  padding: .8rem 1.4rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  transform: translateY(100%);
+  transition: transform .3s ease;
+}
+#priceSummaryBar.visible { transform: translateY(0); }
+.psb-breakdown { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; }
+.psb-item { font-size: .8rem; color: var(--muted); }
+.psb-item strong { color: var(--text); }
+.psb-total { font-size: 1.1rem; font-weight: 800; color: #93c5fd; white-space: nowrap; }
+.psb-total span { transition: all .2s ease; display: inline-block; }
+@keyframes pop { 0%,100%{transform:scale(1)} 50%{transform:scale(1.18)} }
+.psb-total span.pop { animation: pop .25s ease; }
+
+/* =============================================
+   COUNTDOWN TIMER
+   ============================================= */
+#sessionTimer {
+  display: none;
+  align-items: center; gap: .4rem;
+  padding: .3rem .8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(245,158,11,.4);
+  background: rgba(245,158,11,.1);
+  font-size: .8rem; font-weight: 700; color: #fbbf24;
+}
+#sessionTimer.urgent {
+  border-color: rgba(239,68,68,.5);
+  background: rgba(239,68,68,.12);
+  color: #f87171;
+  animation: pulse-border 1s infinite;
+}
+@keyframes pulse-border {
+  0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+  50%      { box-shadow: 0 0 0 4px rgba(239,68,68,.25); }
+}
+
+/* =============================================
+   LOCKED SEATS (by other users)
+   ============================================= */
+.seat-locked-other {
+  background: rgba(245,158,11,.18) !important;
+  border-color: #f59e0b !important;
+  cursor: not-allowed !important;
+  animation: seat-pulse 1.5s ease-in-out infinite;
+}
+@keyframes seat-pulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(245,158,11,0); }
+  50%      { box-shadow: 0 0 8px 2px rgba(245,158,11,.4); }
+}
+
+/* =============================================
+   SNACKS PAGE
+   ============================================= */
+.snack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1.2rem;
+}
+.snack-card {
+  background: var(--glass-bg);
+  backdrop-filter: var(--blur);
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
+  padding: 1.2rem;
+  display: flex; flex-direction: column; gap: .6rem;
+  text-align: center;
+  transition: all .25s ease;
+}
+.snack-card:hover {
+  border-color: rgba(96,165,250,.4);
+  box-shadow: 0 0 24px rgba(96,165,250,.2);
+  transform: translateY(-4px);
+}
+.snack-emoji { font-size: 2.6rem; line-height: 1; }
+.snack-name  { font-size: .95rem; font-weight: 700; }
+.snack-price { font-size: .82rem; color: #93c5fd; font-weight: 600; }
+.qty-control {
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
+  margin-top: .3rem;
+}
+.qty-btn {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  color: var(--text); font-size: 1.1rem;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: all .2s;
+}
+.qty-btn:hover {
+  border-color: #60a5fa; background: rgba(96,165,250,.15);
+}
+.qty-display {
+  font-size: 1rem; font-weight: 700; min-width: 24px; text-align: center;
+}

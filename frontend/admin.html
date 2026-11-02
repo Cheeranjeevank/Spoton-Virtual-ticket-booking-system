@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Admin Panel • SpotOn</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { background: var(--bg); font-family: 'Inter', sans-serif; min-height: 100vh; }
+    body::before {
+      content: ""; position: fixed; inset: 0;
+      background: radial-gradient(circle at 15% 25%, rgba(239,68,68,.1), transparent 50%),
+                  radial-gradient(circle at 85% 75%, rgba(245,158,11,.1), transparent 50%);
+      pointer-events: none; z-index: -1;
+    }
+
+    /* ── SIDEBAR ──────────────────────────────────── */
+    .adm-wrap {
+      display: flex; min-height: 100vh;
+    }
+    .adm-sidebar {
+      width: 240px; flex-shrink: 0;
+      background: rgba(8,12,22,.95);
+      backdrop-filter: blur(20px);
+      border-right: 1px solid var(--glass-border);
+      display: flex; flex-direction: column;
+      padding: 1.5rem 0;
+      position: sticky; top: 0; height: 100vh;
+    }
+    .adm-logo {
+      padding: 0 1.5rem 1.5rem;
+      font-size: 1.2rem; font-weight: 800;
+      border-bottom: 1px solid var(--glass-border);
+      margin-bottom: 1rem;
+    }
+    .adm-logo span { color: #f87171; }
+
+    .adm-nav-item {
+      display: flex; align-items: center; gap: .7rem;
+      padding: .65rem 1.5rem; cursor: pointer;
+      color: var(--muted); font-size: .88rem; font-weight: 600;
+      border-left: 3px solid transparent;
+      transition: all .2s;
+    }
+    .adm-nav-item:hover { color: var(--text); background: var(--glass-bg); }
+    .adm-nav-item.active { color: #93c5fd; border-left-color: #60a5fa; background: rgba(96,165,250,.08); }
+
+    /* ── MAIN ─────────────────────────────────────── */
+    .adm-main { flex: 1; padding: 2rem; overflow-y: auto; }
+    .adm-header { margin-bottom: 1.8rem; }
+    .adm-header h2 { font-size: 1.5rem; font-weight: 800; margin: 0 0 .3rem; }
+    .adm-header p  { font-size: .85rem; color: var(--muted); margin: 0; }
+
+    /* ── KPI ROW ──────────────────────────────────── */
+    .kpi-row {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .kpi-card {
+      background: var(--glass-bg); backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border); border-radius: 16px;
+      padding: 1.2rem 1.4rem;
+    }
+    .kpi-label { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .kpi-val   { font-size: 2rem; font-weight: 800; margin-top: .2rem; }
+    .kpi-val.green  { color: #34d399; }
+    .kpi-val.blue   { color: #93c5fd; }
+    .kpi-val.amber  { color: #fbbf24; }
+    .kpi-val.purple { color: #c084fc; }
+
+    /* ── TABS ─────────────────────────────────────── */
+    .adm-tabs {
+      display: flex; gap: .5rem; margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--glass-border); padding-bottom: 0;
+    }
+    .adm-tab {
+      padding: .55rem 1.1rem; border-radius: 10px 10px 0 0;
+      font-size: .85rem; font-weight: 600; cursor: pointer;
+      color: var(--muted); border: 1px solid transparent; border-bottom: none;
+      background: none; transition: all .2s;
+    }
+    .adm-tab.active {
+      color: #93c5fd; border-color: var(--glass-border);
+      background: var(--glass-bg);
+    }
+
+    /* ── TABLE ────────────────────────────────────── */
+    .adm-table-wrap {
+      background: var(--glass-bg); backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border); border-radius: 16px;
+      overflow: hidden;
+    }
+    .adm-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    .adm-table th {
+      padding: .8rem 1rem; text-align: left;
+      background: rgba(255,255,255,.04);
+      color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em;
+      border-bottom: 1px solid var(--glass-border);
+    }
+    .adm-table td {
+      padding: .75rem 1rem;
+      border-bottom: 1px solid rgba(255,255,255,.04);
+    }
+    .adm-table tr:last-child td { border-bottom: none; }
+    .adm-table tr:hover td { background: rgba(255,255,255,.03); }
+
+    /* ── STATUS BADGES ────────────────────────────── */
+    .badge {
+      padding: .18rem .55rem; border-radius: 999px; font-size: .68rem; font-weight: 700;
+    }
+    .badge.paid   { background: rgba(52,211,153,.15); border: 1px solid rgba(52,211,153,.35); color: #34d399; }
+    .badge.pending{ background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.35); color: #fbbf24; }
+    .badge.used   { background: rgba(96,165,250,.15);  border: 1px solid rgba(96,165,250,.35);  color: #93c5fd; }
+    .badge.cancelled { background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.35); color: #f87171; }
+    .badge.admin  { background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.35); color: #f87171; }
+    .badge.staff  { background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.35); color: #fbbf24; }
+    .badge.user   { background: rgba(96,165,250,.15);  border: 1px solid rgba(96,165,250,.35);  color: #93c5fd; }
+
+    .btn-sm {
+      padding: .3rem .7rem; border-radius: 8px; font-size: .75rem; font-weight: 600;
+      cursor: pointer; border: none; transition: all .2s;
+    }
+    .btn-danger { background: rgba(239,68,68,.2); color: #f87171; border: 1px solid rgba(239,68,68,.3); }
+    .btn-danger:hover { background: rgba(239,68,68,.35); }
+
+    /* ── PANEL SECTIONS ───────────────────────────── */
+    .adm-panel { display: none; }
+    .adm-panel.active { display: block; }
+
+    /* ── ACCESS DENIED ────────────────────────────── */
+    #accessDenied {
+      display: none; text-align: center; padding: 5rem 2rem;
+    }
+    #accessDenied h2 { font-size: 1.6rem; color: #f87171; }
+
+    @media (max-width: 768px) {
+      .adm-sidebar { display: none; }
+      .adm-main { padding: 1rem; }
+    }
+  </style>
+</head>
+<body class="neon-page">
+
+<div id="accessDenied">
+  <h2>⛔ Access Denied</h2>
+  <p style="color:var(--muted)">This page is restricted to administrators only.</p>
+  <a href="movies.html" style="color:#93c5fd">← Back to Movies</a>
+</div>
+
+<div class="adm-wrap" id="adminWrap" style="display:none">
+
+  <!-- SIDEBAR -->
+  <aside class="adm-sidebar">
+    <div class="adm-logo">🎟️ Spot<span>On</span> <span style="font-size:.7rem;color:var(--muted);font-weight:400">Admin</span></div>
+    <div class="adm-nav-item active" data-panel="overview" onclick="switchPanel('overview', this)">
+      📊 Overview
+    </div>
+    <div class="adm-nav-item" data-panel="bookings" onclick="switchPanel('bookings', this)">
+      🎫 Bookings
+    </div>
+    <div class="adm-nav-item" data-panel="users" onclick="switchPanel('users', this)">
+      👥 Users
+    </div>
+    <div class="adm-nav-item" data-panel="theatres" onclick="switchPanel('theatres', this)">
+      🏛️ Theatres
+    </div>
+    <div style="flex:1"></div>
+    <div class="adm-nav-item" onclick="location.href='movies.html'">← Back to App</div>
+    <div class="adm-nav-item" onclick="logout()">🚪 Logout</div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="adm-main">
+
+    <!-- OVERVIEW -->
+    <div class="adm-panel active" id="panel-overview">
+      <div class="adm-header">
+        <h2>Dashboard Overview</h2>
+        <p>Real-time summary of SpotOn platform activity</p>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-card"><div class="kpi-label">Total Bookings</div><div class="kpi-val blue" id="kpiBookings">—</div></div>
+        <div class="kpi-card"><div class="kpi-label">Confirmed (PAID)</div><div class="kpi-val green" id="kpiPaid">—</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Users</div><div class="kpi-val purple" id="kpiUsers">—</div></div>
+        <div class="kpi-card"><div class="kpi-label">Theatres</div><div class="kpi-val amber" id="kpiTheatres">—</div></div>
+      </div>
+      <div class="adm-header" style="margin-top:1rem">
+        <h2 style="font-size:1.1rem">Recent Bookings</h2>
+      </div>
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead><tr><th>Show</th><th>Seat</th><th>Status</th><th>Time</th></tr></thead>
+          <tbody id="recentBookings"><tr><td colspan="4" style="text-align:center;color:var(--muted)">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- BOOKINGS -->
+    <div class="adm-panel" id="panel-bookings">
+      <div class="adm-header">
+        <h2>All Bookings</h2>
+        <p>View and manage all seat reservations</p>
+      </div>
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead><tr><th>Movie / Show</th><th>Seat</th><th>User</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+          <tbody id="allBookings"><tr><td colspan="6" style="text-align:center;color:var(--muted)">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- USERS -->
+    <div class="adm-panel" id="panel-users">
+      <div class="adm-header">
+        <h2>Users</h2>
+        <p>Manage user accounts and roles</p>
+      </div>
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Action</th></tr></thead>
+          <tbody id="usersTable"><tr><td colspan="4" style="text-align:center;color:var(--muted)">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- THEATRES -->
+    <div class="adm-panel" id="panel-theatres">
+      <div class="adm-header">
+        <h2>Theatres & Screens</h2>
+        <p>View all registered venues</p>
+      </div>
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead><tr><th>Theatre</th><th>Location</th><th>Screens</th></tr></thead>
+          <tbody id="theatresTable"><tr><td colspan="3" style="text-align:center;color:var(--muted)">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+function getApiBase() {
+  const o = window.location.origin;
+  if (o.includes(".devtunnels.ms")) return o + "/api";
+  if (o.includes("localhost") || o.includes("127.0.0.1")) return "http://localhost:5507/api";
+  return o + "/api";
+}
+const API_BASE = getApiBase();
+const token = localStorage.getItem("token");
+
+/* ── AUTH CHECK (admin only) ─────────────────────────────── */
+let userRole = null;
+try {
+  const payload = JSON.parse(atob(token.split(".")[1]));
+  userRole = payload.role;
+} catch {}
+
+if (!token || !["admin","staff"].includes(userRole)) {
+  document.getElementById("accessDenied").style.display = "block";
+} else {
+  document.getElementById("adminWrap").style.display = "flex";
+  initAdmin();
+}
+
+function logout() { localStorage.clear(); location.href = "login.html"; }
+
+/* ── PANEL SWITCH ────────────────────────────────────────── */
+function switchPanel(id, el) {
+  document.querySelectorAll(".adm-panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".adm-nav-item").forEach(n => n.classList.remove("active"));
+  document.getElementById(`panel-${id}`).classList.add("active");
+  el.classList.add("active");
+  loadPanel(id);
+}
+
+/* ── DATA LOADING ────────────────────────────────────────── */
+async function apiFetch(path) {
+  const res = await fetch(API_BASE + path, { headers: { Authorization: `Bearer ${token}` } });
+  return res.json();
+}
+
+async function initAdmin() {
+  loadPanel("overview");
+}
+
+async function loadPanel(id) {
+  if (id === "overview") {
+    const [bookings, users, theatres] = await Promise.all([
+      apiFetch("/admin/bookings"),
+      apiFetch("/admin/users"),
+      apiFetch("/theatres")
+    ]);
+    const bArr = Array.isArray(bookings) ? bookings : [];
+    const uArr = Array.isArray(users)    ? users    : [];
+    const tArr = Array.isArray(theatres) ? theatres : [];
+    const paid = bArr.filter(b => b.status === "PAID").length;
+
+    document.getElementById("kpiBookings").textContent = bArr.length;
+    document.getElementById("kpiPaid").textContent     = paid;
+    document.getElementById("kpiUsers").textContent    = uArr.length;
+    document.getElementById("kpiTheatres").textContent = tArr.length;
+
+    const recent = bArr.slice(0, 10);
+    document.getElementById("recentBookings").innerHTML = recent.length
+      ? recent.map(b => `
+          <tr>
+            <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.show || "—"}</td>
+            <td>${b.seat}</td>
+            <td><span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></td>
+            <td style="color:var(--muted);font-size:.8rem">${new Date(b.createdAt).toLocaleString()}</td>
+          </tr>`).join("")
+      : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">No bookings yet</td></tr>`;
+  }
+
+  if (id === "bookings") {
+    const bookings = await apiFetch("/admin/bookings");
+    const bArr = Array.isArray(bookings) ? bookings : [];
+    document.getElementById("allBookings").innerHTML = bArr.length
+      ? bArr.map(b => `
+          <tr>
+            <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8rem">${b.show || "—"}</td>
+            <td>${b.seat}</td>
+            <td style="font-size:.8rem;color:var(--muted)">${b.user_email || "—"}</td>
+            <td><span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></td>
+            <td style="color:var(--muted);font-size:.78rem">${new Date(b.createdAt).toLocaleDateString()}</td>
+            <td>${b.status === "PAID" ? `<button class="btn-sm btn-danger" onclick="cancelBooking('${b.id}', this)">Cancel</button>` : "—"}</td>
+          </tr>`).join("")
+      : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">No bookings</td></tr>`;
+  }
+
+  if (id === "users") {
+    const users = await apiFetch("/admin/users");
+    const uArr = Array.isArray(users) ? users : [];
+    document.getElementById("usersTable").innerHTML = uArr.length
+      ? uArr.map(u => `
+          <tr>
+            <td>${u.name}</td>
+            <td style="color:var(--muted);font-size:.85rem">${u.email}</td>
+            <td><span class="badge ${u.role}">${u.role}</span></td>
+            <td>
+              ${u.role !== "admin" ? `<button class="btn-sm" style="background:rgba(192,132,252,.15);color:#d8b4fe;border:1px solid rgba(192,132,252,.3)" onclick="promoteUser('${u.email}', 'staff', this)">→ Staff</button>` : "—"}
+            </td>
+          </tr>`).join("")
+      : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">No users</td></tr>`;
+  }
+
+  if (id === "theatres") {
+    const theatres = await apiFetch("/theatres");
+    const tArr = Array.isArray(theatres) ? theatres : [];
+    document.getElementById("theatresTable").innerHTML = tArr.length
+      ? tArr.map(t => `
+          <tr>
+            <td style="font-weight:700">${t.name}</td>
+            <td style="color:var(--muted)">${t.location}</td>
+            <td style="color:var(--muted)">—</td>
+          </tr>`).join("")
+      : `<tr><td colspan="3" style="text-align:center;color:var(--muted)">No theatres</td></tr>`;
+  }
+}
+
+/* ── ACTIONS ─────────────────────────────────────────────── */
+async function cancelBooking(id, btn) {
+  if (!confirm("Cancel this booking?")) return;
+  btn.textContent = "…";
+  try {
+    await fetch(`${API_BASE}/admin/bookings/${id}/cancel`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    btn.closest("tr").querySelector(".badge").className = "badge cancelled";
+    btn.closest("tr").querySelector(".badge").textContent = "CANCELLED";
+    btn.remove();
+  } catch { btn.textContent = "Error"; }
+}
+
+async function promoteUser(email, role, btn) {
+  btn.textContent = "…";
+  try {
+    await fetch(`${API_BASE}/admin/promote`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ email, role })
+    });
+    btn.closest("tr").querySelector(".badge").className = `badge ${role}`;
+    btn.closest("tr").querySelector(".badge").textContent = role;
+    btn.remove();
+  } catch { btn.textContent = "Error"; }
+}
+</script>
+
+<script src="js/script.js"></script>
+<script src="js/toast.js"></script>
+</body>
+</html>

@@ -3,186 +3,475 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>SpotOn — Select Screen</title>
+  <title>SpotOn — Select Show</title>
   <link rel="stylesheet" href="style.css" />
+  <style>
+    /* ── PAGE SHELL ───────────────────────────────────────── */
+    body { background: var(--bg); min-height: 100vh; }
+
+    body::before {
+      content: "";
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(circle at 15% 25%, rgba(96,165,250,.15), transparent 50%),
+        radial-gradient(circle at 85% 75%, rgba(192,132,252,.15), transparent 50%);
+      pointer-events: none; z-index: -1;
+    }
+
+    /* ── MOVIE BANNER ─────────────────────────────────────── */
+    #movieBanner {
+      display: flex; align-items: center; gap: 1.2rem;
+      padding: 1.2rem 1.5rem;
+      background: var(--glass-bg);
+      backdrop-filter: var(--blur);
+      border-bottom: 1px solid var(--glass-border);
+    }
+    #movieBanner .movie-title {
+      font-size: 1.15rem; font-weight: 700; margin: 0;
+    }
+    #movieBanner .movie-meta {
+      font-size: 0.8rem; color: var(--muted); margin: 0;
+    }
+    .badge-pill {
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.7rem; font-weight: 600;
+      background: rgba(96,165,250,.18);
+      border: 1px solid rgba(96,165,250,.35);
+      color: #93c5fd;
+    }
+
+    /* ── DATE STRIP ───────────────────────────────────────── */
+    .date-strip-wrapper {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(10,14,24,.92);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--glass-border);
+      padding: 0.6rem 1.2rem;
+    }
+    .date-strip {
+      display: flex; gap: 0.6rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 0.3rem 0;
+    }
+    .date-strip::-webkit-scrollbar { display: none; }
+
+    .date-chip {
+      display: flex; flex-direction: column; align-items: center;
+      min-width: 54px; padding: 0.5rem 0.4rem;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      cursor: pointer;
+      transition: all 0.25s ease;
+      flex-shrink: 0;
+    }
+    .date-chip .dc-day  { font-size: 0.65rem; color: var(--muted); font-weight: 500; }
+    .date-chip .dc-num  { font-size: 1.2rem; font-weight: 700; line-height: 1; }
+    .date-chip .dc-mon  { font-size: 0.65rem; color: var(--muted); }
+
+    .date-chip:hover {
+      border-color: rgba(96,165,250,.5);
+      transform: translateY(-2px);
+      box-shadow: 0 0 14px rgba(96,165,250,.3);
+    }
+    .date-chip.active {
+      background: linear-gradient(135deg, rgba(96,165,250,.22), rgba(192,132,252,.18));
+      border-color: #60a5fa;
+      box-shadow: 0 0 20px rgba(96,165,250,.4), 0 0 50px rgba(192,132,252,.25);
+    }
+    .date-chip.active .dc-num { color: #93c5fd; }
+
+    /* ── MAIN CONTENT LAYOUT ──────────────────────────────── */
+    .shows-wrapper {
+      max-width: 1100px; margin: 2rem auto; padding: 0 1.2rem;
+    }
+
+    .venue-label {
+      font-size: 0.85rem; color: var(--muted);
+      margin-bottom: 1.4rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .venue-label strong { color: var(--text); }
+
+    /* ── SCREEN CARD ──────────────────────────────────────── */
+    .screen-card {
+      background: var(--glass-bg);
+      backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      margin-bottom: 1.4rem;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      transition: box-shadow 0.3s;
+    }
+    .screen-card:hover {
+      box-shadow: 0 0 30px rgba(96,165,250,.2), var(--shadow);
+    }
+
+    .screen-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem 1.4rem 0.8rem;
+      border-bottom: 1px solid var(--glass-border);
+    }
+    .screen-name {
+      font-size: 1rem; font-weight: 700; margin: 0;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .screen-tags { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .tag-pill {
+      padding: 0.18rem 0.5rem; border-radius: 999px;
+      font-size: 0.65rem; font-weight: 600; letter-spacing: .02em;
+      background: rgba(192,132,252,.12);
+      border: 1px solid rgba(192,132,252,.3);
+      color: #d8b4fe;
+    }
+
+    /* ── TIME SLOTS ───────────────────────────────────────── */
+    .timings-area {
+      padding: 1rem 1.4rem 1.2rem;
+    }
+    .timings-label {
+      font-size: 0.72rem; font-weight: 600; letter-spacing: .06em;
+      color: var(--muted); text-transform: uppercase;
+      margin-bottom: 0.75rem;
+    }
+    .time-slots-row {
+      display: flex; flex-wrap: wrap; gap: 0.55rem;
+    }
+
+    .time-slot {
+      padding: 0.5rem 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255,255,255,.05);
+      cursor: pointer;
+      font-size: 0.88rem; font-weight: 500;
+      color: var(--text);
+      transition: all 0.2s ease;
+      position: relative; overflow: hidden;
+    }
+    .time-slot::before {
+      content: "";
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(96,165,250,.15), rgba(192,132,252,.1));
+      opacity: 0; transition: opacity 0.2s;
+    }
+    .time-slot:hover::before { opacity: 1; }
+    .time-slot:hover {
+      border-color: rgba(96,165,250,.55);
+      transform: translateY(-3px);
+      box-shadow: 0 0 18px rgba(96,165,250,.35), 0 0 40px rgba(192,132,252,.2);
+    }
+    .time-slot.active {
+      border-color: #60a5fa;
+      background: rgba(96,165,250,.18);
+      box-shadow: 0 0 22px rgba(96,165,250,.5);
+      color: #93c5fd;
+    }
+
+    /* placeholder when no date picked */
+    .pick-date-hint {
+      padding: 0.8rem 1.4rem 1.2rem;
+      font-size: 0.85rem; color: var(--muted);
+      font-style: italic;
+    }
+
+    /* ── PROCEED BAR ──────────────────────────────────────── */
+    #proceedBar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      display: none;
+      background: rgba(10,14,24,.96);
+      backdrop-filter: blur(18px);
+      border-top: 1px solid var(--glass-border);
+      padding: 0.9rem 1.5rem;
+      align-items: center; justify-content: space-between;
+      gap: 1rem;
+      animation: slideUp 0.3s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+    #proceedBar .pb-info { font-size: 0.85rem; color: var(--muted); line-height: 1.5; }
+    #proceedBar .pb-info strong { color: var(--text); display: block; font-size: 0.95rem; }
+    #proceedBar .btn-proceed {
+      flex-shrink: 0;
+      padding: 0.7rem 1.8rem;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      color: #fff; font-size: 0.95rem; font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(96,165,250,.4);
+      transition: transform 0.15s, box-shadow 0.2s;
+    }
+    #proceedBar .btn-proceed:hover {
+      transform: scale(1.04);
+      box-shadow: 0 0 30px rgba(96,165,250,.6), 0 0 60px rgba(167,139,250,.4);
+    }
+
+    /* spacing for fixed bottom bar */
+    body.bar-visible { padding-bottom: 72px; }
+
+    /* ── MESSAGES ─────────────────────────────────────────── */
+    #screensMsg { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+    .loading-dot { animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  </style>
 </head>
 <body class="neon-page">
+
+  <!-- NAV -->
   <header class="nav-header">
     <a href="venues.html" class="logo-link"><h1 class="logo">🎟️ SpotOn</h1></a>
-    <div>
-      <button id="backBtn" class="btn-secondary">Back</button>
+    <div style="display:flex;gap:.5rem;align-items:center">
+      <button id="backBtn" class="btn-secondary">← Back</button>
       <button id="logoutBtn" class="btn-secondary">Logout</button>
     </div>
   </header>
 
-  <main class="container">
-    <h2 id="pageTitle" class="page-title">Select Screen</h2>
-    <div id="screensContainer" class="cards-grid"></div>
-    <h2 class="page-title" style="margin-top:2rem">Quick Seat Preview</h2>
-    <div id="seatGridPreview" class="seat-preview"></div>
-    <p id="screensMsg" class="muted" style="text-align:center;margin-top:1rem"></p>
-  </main>
+  <!-- MOVIE BANNER -->
+  <div id="movieBanner">
+    <div>
+      <p class="movie-title" id="bannerMovie">—</p>
+      <p class="movie-meta" id="bannerVenue">—</p>
+    </div>
+  </div>
+
+  <!-- STICKY DATE STRIP -->
+  <div class="date-strip-wrapper">
+    <div class="date-strip" id="dateStrip"></div>
+  </div>
+
+  <!-- SCREENS + TIMINGS -->
+  <div class="shows-wrapper">
+    <p class="venue-label" id="venueLabel"></p>
+    <div id="screensContainer"></div>
+    <p id="screensMsg"></p>
+  </div>
+
+  <!-- PROCEED BAR -->
+  <div id="proceedBar">
+    <div class="pb-info">
+      <strong id="pbTitle">—</strong>
+      <span id="pbMeta">—</span>
+    </div>
+    <button class="btn-proceed" id="proceedBtn">Select Seats →</button>
+  </div>
 
 <script>
-/* Auto API */
+/* ── API BASE ─────────────────────────────────────────────── */
 function getApiBase() {
-  const origin = window.location.origin;
-
-  // DevTunnel – backend & frontend share same host
-  if (origin.includes(".devtunnels.ms")) {
-    return origin + "/api";
-  }
-
-  // Localhost
-  if (origin.includes("localhost") || origin.includes("127.0.0.1")) {
-    return "http://localhost:5507/api";
-  }
-
-  return origin + "/api";
+  const o = window.location.origin;
+  if (o.includes(".devtunnels.ms")) return o + "/api";
+  if (o.includes("localhost") || o.includes("127.0.0.1")) return "http://localhost:5507/api";
+  return o + "/api";
 }
 const API_BASE = getApiBase();
 
-/* Auth + venue */
+/* ── GUARDS ───────────────────────────────────────────────── */
 const token = localStorage.getItem("token");
 if (!token) location.href = "login.html";
 
-const selectedVenue = JSON.parse(localStorage.getItem("selectedVenue") || "{}");
-if (!selectedVenue.name) location.href = "venues.html";
-const venue = selectedVenue;
+const selectedVenue = JSON.parse(localStorage.getItem("selectedVenue") || "null");
+if (!selectedVenue?.name) location.href = "venues.html";
 
-/* UI refs */
-const pageTitle = document.getElementById("pageTitle");
-const container = document.getElementById("screensContainer");
-const screensMsg = document.getElementById("screensMsg");
-document.getElementById("backBtn").addEventListener("click", ()=> location.href = "venues.html");
-document.getElementById("logoutBtn").addEventListener("click", ()=>{
-  localStorage.removeItem("token"); localStorage.removeItem("selectedVenue");
-  location.href = "login.html";
-});
-/* ---------- MOVIE CHECK ---------- */
 const selectedMovie = localStorage.getItem("selectedMovie");
-if (!selectedMovie) {
-  location.href = "movies.html";
+if (!selectedMovie) location.href = "movies.html";
+
+/* clear stale picks */
+localStorage.removeItem("selectedScreen");
+localStorage.removeItem("selectedDate");
+localStorage.removeItem("selectedTime");
+
+/* ── BANNER ───────────────────────────────────────────────── */
+document.getElementById("bannerMovie").textContent = selectedMovie || "Movie";
+document.getElementById("bannerVenue").textContent = `📍 ${selectedVenue.name}`;
+document.getElementById("venueLabel").innerHTML =
+  `📍 Shows at <strong>${selectedVenue.name}</strong>`;
+
+/* ── NAV BUTTONS ──────────────────────────────────────────── */
+document.getElementById("backBtn").onclick = () => location.href = "venues.html";
+document.getElementById("logoutBtn").onclick = () => {
+  localStorage.clear(); location.href = "login.html";
+};
+
+/* ── STATE ────────────────────────────────────────────────── */
+let allData     = {};   // { screenName: [times] }
+let activeDate  = null;
+let activeScreen = null;
+let activeTime  = null;
+
+/* ── DATE STRIP (next 14 days) ────────────────────────────── */
+const strip = document.getElementById("dateStrip");
+
+for (let i = 0; i < 14; i++) {
+  const d = new Date();
+  d.setDate(d.getDate() + i);
+
+  const iso   = d.toISOString().split("T")[0];
+  const day   = d.toLocaleDateString("en-US", { weekday: "short" });
+  const num   = d.getDate();
+  const mon   = d.toLocaleDateString("en-US", { month: "short" });
+
+  const chip = document.createElement("div");
+  chip.className = "date-chip";
+  chip.dataset.iso = iso;
+  chip.innerHTML = `
+    <span class="dc-day">${i === 0 ? "Today" : day}</span>
+    <span class="dc-num">${num}</span>
+    <span class="dc-mon">${mon}</span>
+  `;
+  chip.onclick = () => selectDate(iso, chip);
+  strip.appendChild(chip);
 }
 
-/* Load screens from server showdata */
-async function loadScreens(){
-  pageTitle.textContent = `Select Screen — ${venue.name}`;
-  screensMsg.textContent = "Loading screens...";
+function selectDate(iso, chipEl) {
+  document.querySelectorAll(".date-chip").forEach(c => c.classList.remove("active"));
+  chipEl.classList.add("active");
+  activeDate  = iso;
+  activeTime  = null;
+  activeScreen = null;
+  localStorage.setItem("selectedDate", iso);
+  localStorage.removeItem("selectedTime");
+  localStorage.removeItem("selectedScreen");
+  renderTimings();
+  hideProceedBar();
+}
+
+/* ── LOAD SCREENS ─────────────────────────────────────────── */
+async function loadScreens() {
+  const msg = document.getElementById("screensMsg");
+  msg.innerHTML = `<span class="loading-dot">Loading shows…</span>`;
 
   try {
-    const res = await fetch(`${API_BASE}/showdata/${encodeURIComponent(venue.name)}`);
+    const res  = await fetch(`${API_BASE}/showdata/${encodeURIComponent(selectedVenue.name)}`,
+      { headers: { Authorization: `Bearer ${token}` } });
     const data = await res.json();
 
-    console.log("API DATA:", data); // ✅ correct place
-
     if (!data || typeof data !== "object" || data.message) {
-      screensMsg.textContent = data?.message || "No screens found.";
+      msg.textContent = data?.message || "No shows found.";
       return;
     }
 
-    container.innerHTML = "";
+    allData = data;
+    msg.textContent = "";
+    buildScreenCards();
 
-    Object.keys(data).forEach(screen => {
-      const timings = data[screen] || [];
-
-      const card = document.createElement("div");
-      card.className = "card screen-card";
-
-      card.innerHTML = `
-  <div class="screen-card-inner">
-
-    <div class="screen-header">
-      <h3>🎬 ${screen}</h3>
-      <span class="badge">${timings.length} Shows</span>
-    </div>
-
-    <div class="timings">
-      ${timings.map(t => `
-        <span class="time-chip">${t}</span>
-      `).join("")}
-    </div>
-
-    <div class="screen-divider"></div>
-
-    <div class="screen-footer">
-      <div class="screen-info">
-        <span>✨ Dolby Atmos</span>
-        <span>🍿 Available</span>
-      </div>
-
-      <button class="btn-primary select-btn" data-screen="${screen}">
-        Book Seats →
-      </button>
-    </div>
-
-  </div>
-`;
-
-      container.appendChild(card);
-    });
-
-    screensMsg.textContent = "";
+    /* auto-select today */
+    const todayChip = strip.querySelector(".date-chip");
+    if (todayChip) todayChip.click();
 
   } catch (err) {
-    screensMsg.textContent = "Failed to load screens.";
+    document.getElementById("screensMsg").textContent = "Failed to load shows.";
     console.error(err);
   }
 }
 
-/* Click to select screen */
-document.addEventListener("click", (e)=>{
-  if (e.target.matches(".btn-primary") && e.target.dataset.screen) {
-    const screen = e.target.dataset.screen;
+/* ── BUILD SCREEN CARDS (once) ────────────────────────────── */
+function buildScreenCards() {
+  const container = document.getElementById("screensContainer");
+  container.innerHTML = "";
 
-    localStorage.setItem("selectedScreen", screen);
-    localStorage.removeItem("selectedDate");
-    localStorage.removeItem("selectedTime");
+  Object.keys(allData).forEach(screen => {
+    const card = document.createElement("div");
+    card.className = "screen-card";
+    card.id = `card-${screen.replace(/\s+/g, "-")}`;
 
-    location.href = "calendar.html"; // ✅ CORRECT FLOW
-  }
-});
-/* logout handler already registered above */
+    card.innerHTML = `
+      <div class="screen-head">
+        <h3 class="screen-name">🎬 <span>${screen}</span></h3>
+        <div class="screen-tags">
+          <span class="tag-pill">Dolby Atmos</span>
+          <span class="tag-pill">4K</span>
+        </div>
+      </div>
+      <div class="pick-date-hint" id="hint-${screen.replace(/\s+/g,"-")}">
+        ← Pick a date to see show times
+      </div>
+      <div class="timings-area hidden" id="times-${screen.replace(/\s+/g,"-")}">
+        <p class="timings-label">Select Show Time</p>
+        <div class="time-slots-row" id="slots-${screen.replace(/\s+/g,"-")}"></div>
+      </div>
+    `;
 
-loadScreens();
-
-// Dynamic Seat Preview (sync with seatConfig used in backend)
-const seatConfig = {
-  rows: ["A","B","C","D","E"],
-  rowToCategory: {
-    A:"VIP", B:"VIP",
-    C:"Premium",
-    D:"Normal", E:"Normal"
-  },
-  colors: {
-    VIP: "#f59e0b",
-    Premium: "#7c3aed",
-    Normal: "#6ea8fe"
-  },
-  seatsPerRow: 8
-};
-
-function renderSeatPreview() {
-  const preview = document.getElementById("seatGridPreview");
-  preview.innerHTML = "";
-
-  seatConfig.rows.forEach(row => {
-    const rowDiv = document.createElement("div");
-    rowDiv.className = "seat-row";
-    const color = seatConfig.colors[ seatConfig.rowToCategory[row] ];
-
-    for (let i = 1; i <= seatConfig.seatsPerRow; i++) {
-      const seat = document.createElement("div");
-      seat.className = "seat-box";
-      seat.style.borderColor = color;
-      rowDiv.appendChild(seat);
-    }
-    preview.appendChild(rowDiv);
+    container.appendChild(card);
   });
 }
 
-renderSeatPreview();
+/* ── RENDER TIMINGS when date changes ─────────────────────── */
+function renderTimings() {
+  Object.keys(allData).forEach(screen => {
+    const safeId  = screen.replace(/\s+/g, "-");
+    const hint    = document.getElementById(`hint-${safeId}`);
+    const timesEl = document.getElementById(`times-${safeId}`);
+    const slotsEl = document.getElementById(`slots-${safeId}`);
+
+    const timings = Array.isArray(allData[screen]) ? allData[screen] : [];
+
+    hint.classList.add("hidden");
+    timesEl.classList.remove("hidden");
+    slotsEl.innerHTML = "";
+
+    if (timings.length === 0) {
+      slotsEl.innerHTML = `<span style="color:var(--muted);font-size:.85rem">No shows on this date.</span>`;
+      return;
+    }
+
+    timings.forEach(time => {
+      const btn = document.createElement("button");
+      btn.className = "time-slot";
+      btn.textContent = time;
+      btn.onclick = () => selectTime(screen, time, btn);
+      slotsEl.appendChild(btn);
+    });
+  });
+}
+
+/* ── SELECT TIME ──────────────────────────────────────────── */
+function selectTime(screen, time, btn) {
+  /* clear all active states */
+  document.querySelectorAll(".time-slot").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+
+  activeScreen = screen;
+  activeTime   = time;
+
+  localStorage.setItem("selectedScreen", screen);
+  localStorage.setItem("selectedTime",   time);
+
+  showProceedBar(screen, time);
+}
+
+/* ── PROCEED BAR ──────────────────────────────────────────── */
+function showProceedBar(screen, time) {
+  const bar  = document.getElementById("proceedBar");
+  const date = new Date(activeDate + "T00:00:00");
+  const dateStr = date.toLocaleDateString("en-US", { weekday:"short", day:"numeric", month:"short" });
+
+  document.getElementById("pbTitle").textContent = `${selectedMovie}`;
+  document.getElementById("pbMeta").textContent  = `${screen}  •  ${dateStr}  •  ${time}`;
+
+  bar.style.display = "flex";
+  document.body.classList.add("bar-visible");
+}
+
+function hideProceedBar() {
+  document.getElementById("proceedBar").style.display = "none";
+  document.body.classList.remove("bar-visible");
+}
+
+document.getElementById("proceedBtn").onclick = () => {
+  if (!activeDate || !activeScreen || !activeTime) return;
+  location.href = "seatselection.html";
+};
+
+/* ── INIT ─────────────────────────────────────────────────── */
+loadScreens();
 </script>
 
+<script src="js/script.js"></script>
 </body>
 </html>

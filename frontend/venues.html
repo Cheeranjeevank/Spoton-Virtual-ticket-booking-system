@@ -3,159 +3,572 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>SpotOn — Select Venue</title>
+  <title>SpotOn — Select Theatre</title>
   <link rel="stylesheet" href="style.css" />
+  <style>
+    /* ── SHELL ───────────────────────────────────────────── */
+    body { background: var(--bg); min-height: 100vh; }
+    body::before {
+      content: "";
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(circle at 12% 20%, rgba(96,165,250,.14), transparent 50%),
+        radial-gradient(circle at 88% 80%, rgba(192,132,252,.14), transparent 50%);
+      pointer-events: none; z-index: -1;
+    }
+
+    /* ── MOVIE STRIP ─────────────────────────────────────── */
+    #movieStrip {
+      background: rgba(10,14,24,.95);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--glass-border);
+      padding: .65rem 1.4rem;
+      display: flex; align-items: center; gap: .9rem;
+    }
+    .ms-label { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .ms-movie { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .ms-sep { color: var(--glass-border); font-size: 1.1rem; }
+    .ms-tag {
+      padding: .18rem .55rem; border-radius: 999px;
+      font-size: .68rem; font-weight: 600;
+      background: rgba(192,132,252,.15);
+      border: 1px solid rgba(192,132,252,.3);
+      color: #d8b4fe;
+    }
+
+    /* ── STICKY DATE STRIP ───────────────────────────────── */
+    .date-strip-wrap {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(8,12,22,.96);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--glass-border);
+      padding: .55rem 1.2rem;
+    }
+    .date-strip {
+      display: flex; gap: .55rem;
+      overflow-x: auto; scrollbar-width: none;
+      padding: .25rem 0;
+    }
+    .date-strip::-webkit-scrollbar { display: none; }
+
+    .date-chip {
+      display: flex; flex-direction: column; align-items: center;
+      min-width: 52px; padding: .45rem .35rem;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      cursor: pointer; flex-shrink: 0;
+      transition: all .22s ease;
+      user-select: none;
+    }
+    .date-chip .dc-day  { font-size: .62rem; color: var(--muted); font-weight: 600; }
+    .date-chip .dc-num  { font-size: 1.15rem; font-weight: 800; line-height: 1.1; }
+    .date-chip .dc-mon  { font-size: .62rem; color: var(--muted); }
+    .date-chip:hover {
+      border-color: rgba(96,165,250,.5);
+      transform: translateY(-2px);
+      box-shadow: 0 0 14px rgba(96,165,250,.28);
+    }
+    .date-chip.active {
+      background: linear-gradient(140deg, rgba(96,165,250,.22), rgba(192,132,252,.18));
+      border-color: #60a5fa;
+      box-shadow: 0 0 22px rgba(96,165,250,.4), 0 0 50px rgba(192,132,252,.2);
+    }
+    .date-chip.active .dc-num { color: #93c5fd; }
+    .date-chip.active .dc-day,
+    .date-chip.active .dc-mon { color: rgba(147,197,253,.7); }
+
+    /* ── FILTER BAR ──────────────────────────────────────── */
+    .filter-bar {
+      display: flex; align-items: center; gap: .6rem;
+      padding: .7rem 1.4rem;
+      border-bottom: 1px solid var(--glass-border);
+      background: rgba(10,14,24,.5);
+      backdrop-filter: blur(10px);
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .filter-bar::-webkit-scrollbar { display: none; }
+    .filter-label { font-size: .75rem; color: var(--muted); white-space: nowrap; }
+    .filter-chip {
+      padding: .22rem .65rem; border-radius: 999px;
+      font-size: .72rem; font-weight: 600;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text); cursor: pointer;
+      white-space: nowrap;
+      transition: all .2s;
+    }
+    .filter-chip:hover, .filter-chip.on {
+      border-color: #60a5fa; background: rgba(96,165,250,.12); color: #93c5fd;
+    }
+
+    /* ── MAIN ────────────────────────────────────────────── */
+    .venues-wrap { max-width: 1080px; margin: 2rem auto; padding: 0 1.2rem; }
+
+    .section-label {
+      font-size: .72rem; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .08em;
+      margin-bottom: 1.2rem;
+    }
+    .section-label span { color: var(--text); font-size: .9rem; font-weight: 700; }
+
+    /* ── VENUE CARD ──────────────────────────────────────── */
+    .venue-card {
+      background: var(--glass-bg);
+      backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      overflow: hidden;
+      margin-bottom: 1.6rem;
+      box-shadow: var(--shadow);
+      transition: box-shadow .3s;
+    }
+    .venue-card:hover { box-shadow: 0 0 32px rgba(96,165,250,.18), var(--shadow); }
+
+    /* top half: image + info */
+    .vc-top {
+      display: flex; align-items: stretch;
+      border-bottom: 1px solid var(--glass-border);
+    }
+    .vc-img-wrap {
+      position: relative; flex-shrink: 0;
+      width: 200px;
+    }
+    @media (max-width: 640px) { .vc-img-wrap { width: 120px; } }
+    .vc-img {
+      width: 100%; height: 100%; min-height: 130px;
+      object-fit: cover; display: block;
+    }
+    .vc-img-overlay {
+      position: absolute; inset: 0;
+      background: linear-gradient(to right, transparent 60%, rgba(10,14,24,.85));
+    }
+
+    .vc-info {
+      flex: 1; padding: 1.1rem 1.4rem;
+      display: flex; flex-direction: column; justify-content: center; gap: .3rem;
+    }
+    .vc-name {
+      font-size: 1.1rem; font-weight: 800; margin: 0;
+      display: flex; align-items: center; gap: .5rem;
+    }
+    .vc-loc  { font-size: .8rem; color: var(--muted); }
+    .vc-tags { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .3rem; }
+    .vc-tag  {
+      padding: .16rem .5rem; border-radius: 999px;
+      font-size: .65rem; font-weight: 600;
+      background: rgba(96,165,250,.1);
+      border: 1px solid rgba(96,165,250,.25);
+      color: #93c5fd;
+    }
+    .vc-rating {
+      font-size: .78rem; color: #fbbf24; font-weight: 600;
+    }
+
+    /* bottom half: screens + timings */
+    .vc-shows { padding: 1rem 1.4rem 1.2rem; }
+
+    .no-date-msg {
+      font-size: .85rem; color: var(--muted); font-style: italic;
+      padding: .5rem 0;
+    }
+
+    .screen-row { margin-bottom: .9rem; }
+    .screen-row:last-child { margin-bottom: 0; }
+    .sr-label {
+      font-size: .7rem; font-weight: 700; letter-spacing: .06em;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: .5rem;
+      display: flex; align-items: center; gap: .4rem;
+    }
+    .sr-label::after {
+      content: ""; flex: 1; height: 1px;
+      background: var(--glass-border);
+    }
+    .sr-times { display: flex; flex-wrap: wrap; gap: .45rem; }
+
+    .t-chip {
+      padding: .42rem .9rem;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255,255,255,.05);
+      font-size: .85rem; font-weight: 500;
+      color: var(--text); cursor: pointer;
+      position: relative; overflow: hidden;
+      transition: all .2s ease;
+    }
+    .t-chip::before {
+      content: "";
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(96,165,250,.15), rgba(192,132,252,.1));
+      opacity: 0; transition: opacity .2s;
+    }
+    .t-chip:hover::before { opacity: 1; }
+    .t-chip:hover {
+      border-color: rgba(96,165,250,.6);
+      transform: translateY(-3px);
+      box-shadow: 0 0 18px rgba(96,165,250,.4), 0 0 38px rgba(192,132,252,.2);
+    }
+    .t-chip.selected {
+      border-color: #60a5fa;
+      background: rgba(96,165,250,.2);
+      color: #93c5fd;
+      box-shadow: 0 0 20px rgba(96,165,250,.5);
+    }
+
+    /* ── PROCEED BAR ─────────────────────────────────────── */
+    #proceedBar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 60;
+      display: none;
+      background: rgba(8,12,22,.97);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(96,165,250,.3);
+      padding: .85rem 1.5rem;
+      align-items: center; justify-content: space-between; gap: 1rem;
+      animation: slideUp .28s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+    .pb-info { line-height: 1.55; }
+    .pb-movie { font-size: 1rem; font-weight: 700; }
+    .pb-sub   { font-size: .8rem; color: var(--muted); }
+    .pb-sub strong { color: #93c5fd; }
+
+    .btn-proceed {
+      flex-shrink: 0;
+      padding: .72rem 2rem;
+      border-radius: 14px; border: none;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      color: #fff; font-size: .95rem; font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(96,165,250,.45);
+      transition: transform .15s, box-shadow .2s;
+    }
+    .btn-proceed:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 32px rgba(96,165,250,.65), 0 0 64px rgba(167,139,250,.4);
+    }
+    body.bar-open { padding-bottom: 70px; }
+
+    /* ── LOADING / EMPTY ─────────────────────────────────── */
+    .pulse { animation: blink 1.2s infinite; }
+    @keyframes blink { 0%,100%{opacity:1}50%{opacity:.3} }
+    #pageMsg { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+  </style>
 </head>
 <body class="neon-page">
+
+  <!-- NAV -->
   <header class="nav-header">
-    <a href="main.html" class="logo-link"><h1 class="logo">🎟️ SpotOn</h1></a>
-    <div>
-      <button id="refreshBtn" class="btn-secondary">Refresh</button>
+    <a href="movies.html" class="logo-link"><h1 class="logo">🎟️ SpotOn</h1></a>
+    <div style="display:flex;gap:.5rem;align-items:center">
+      <button id="backBtn"   class="btn-secondary">← Movies</button>
       <button id="logoutBtn" class="btn-secondary">Logout</button>
     </div>
   </header>
-  <main class="container">
-    <div id="venuesContainer" class="venue-grid"></div>
-    <p id="venMsg" class="muted" style="text-align:center;margin-top:1rem;"></p>
-  </main>
+
+  <!-- MOVIE STRIP -->
+  <div id="movieStrip">
+    <div>
+      <div class="ms-label">Now Booking</div>
+      <div class="ms-movie" id="msMovieName">—</div>
+    </div>
+    <span class="ms-sep">|</span>
+    <span class="ms-tag">All Formats</span>
+    <span class="ms-tag">All Languages</span>
+  </div>
+
+  <!-- DATE STRIP -->
+  <div class="date-strip-wrap">
+    <div class="date-strip" id="dateStrip"></div>
+  </div>
+
+  <!-- FILTER BAR -->
+  <div class="filter-bar">
+    <span class="filter-label">Filters:</span>
+    <button class="filter-chip on" data-filter="all">All</button>
+    <button class="filter-chip" data-filter="dolby">Dolby Atmos</button>
+    <button class="filter-chip" data-filter="4k">4K</button>
+    <button class="filter-chip" data-filter="imax">IMAX</button>
+  </div>
+
+  <!-- VENUE LIST -->
+  <div class="venues-wrap">
+    <p class="section-label">Theatres near you — <span id="cityLabel">All Cities</span></p>
+    <div id="venuesContainer"></div>
+    <p id="pageMsg"></p>
+  </div>
+
+  <!-- PROCEED BAR -->
+  <div id="proceedBar">
+    <div class="pb-info">
+      <div class="pb-movie" id="pbMovie">—</div>
+      <div class="pb-sub" id="pbSub">—</div>
+    </div>
+    <button class="btn-proceed" id="proceedBtn">Select Seats →</button>
+  </div>
 
 <script>
-
-/* ---------- AUTO API DETECTION ---------- */
-function getApiBase(){
-  const origin = window.location.origin;
-  if (origin.includes(".devtunnels.ms")) return origin + "/api";
-  if (origin.includes("localhost") || origin.includes("127.0.0.1"))
-    return "http://localhost:5507/api";
-  return origin + "/api";
-  /* Neon edge glow */
+/* ── API ────────────────────────────────────────────────── */
+function getApiBase() {
+  const o = window.location.origin;
+  if (o.includes(".devtunnels.ms")) return o + "/api";
+  if (o.includes("localhost") || o.includes("127.0.0.1")) return "http://localhost:5507/api";
+  return o + "/api";
 }
 const API_BASE = getApiBase();
 
-/* ---------- AUTH CHECK ---------- */
+/* ── GUARDS ─────────────────────────────────────────────── */
 const token = localStorage.getItem("token");
 if (!token) location.href = "login.html";
 
-/* ---------- MOVIE CHECK (NEW & IMPORTANT) ---------- */
 const selectedMovie = localStorage.getItem("selectedMovie");
-if (!selectedMovie) {
-  location.href = "movies.html";
+if (!selectedMovie) location.href = "movies.html";
+
+/* clear stale downstream picks */
+localStorage.removeItem("selectedVenue");
+localStorage.removeItem("selectedScreen");
+localStorage.removeItem("selectedDate");
+localStorage.removeItem("selectedTime");
+
+/* ── MOVIE BANNER ───────────────────────────────────────── */
+document.getElementById("msMovieName").textContent = selectedMovie;
+
+/* ── NAV ────────────────────────────────────────────────── */
+document.getElementById("backBtn").onclick   = () => location.href = "movies.html";
+document.getElementById("logoutBtn").onclick = () => { localStorage.clear(); location.href = "login.html"; };
+
+/* ── STATE ──────────────────────────────────────────────── */
+let allVenues  = [];          // [{ name, location, image }]
+let showData   = {};          // { venueName: { screenName: [times] } }
+let activeDate = null;
+let selection  = { venue: null, screen: null, time: null, venueMeta: null };
+
+/* ── DATE STRIP ─────────────────────────────────────────── */
+const strip = document.getElementById("dateStrip");
+for (let i = 0; i < 14; i++) {
+  const d = new Date();
+  d.setDate(d.getDate() + i);
+  const iso = d.toISOString().split("T")[0];
+  const day = d.toLocaleDateString("en-US", { weekday: "short" });
+  const num = d.getDate();
+  const mon = d.toLocaleDateString("en-US", { month: "short" });
+
+  const chip = document.createElement("div");
+  chip.className = "date-chip";
+  chip.dataset.iso = iso;
+  chip.innerHTML = `
+    <span class="dc-day">${i === 0 ? "Today" : day}</span>
+    <span class="dc-num">${num}</span>
+    <span class="dc-mon">${mon}</span>
+  `;
+  chip.onclick = () => selectDate(iso, chip);
+  strip.appendChild(chip);
 }
 
-/* ---------- UI refs ---------- */
-const container = document.getElementById("venuesContainer");
-const venMsg = document.getElementById("venMsg");
-const refreshBtn = document.getElementById("refreshBtn");
-const logoutBtn = document.getElementById("logoutBtn");
+function selectDate(iso, el) {
+  document.querySelectorAll(".date-chip").forEach(c => c.classList.remove("active"));
+  el.classList.add("active");
+  activeDate = iso;
+  /* reset any picked time */
+  selection  = { venue: null, screen: null, time: null, venueMeta: null };
+  localStorage.removeItem("selectedDate");
+  localStorage.removeItem("selectedTime");
+  localStorage.removeItem("selectedScreen");
+  localStorage.removeItem("selectedVenue");
+  hideProceedBar();
+  renderAllTimings();
+}
 
-/* ---------- Fetch venues ---------- */
-async function loadVenues(){
-  container.innerHTML = "";
-  venMsg.textContent = "Loading venues...";
+/* ── LOAD VENUES ────────────────────────────────────────── */
+async function loadVenues() {
+  const msg = document.getElementById("pageMsg");
+  msg.innerHTML = `<span class="pulse">Loading theatres…</span>`;
 
   try {
-    const res = await fetch(`${API_BASE}/theatres`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
+    const res  = await fetch(`${API_BASE}/theatres`, { headers: { Authorization: `Bearer ${token}` } });
+    const data = await res.json();
 
-    let data = null;
-    if (res.ok) {
-      try { data = await res.json(); } catch {}
-    }
-
-    const venues = Array.isArray(data) && data.length ? data : [
-      {
-        name: "PVR Cinemas",
-        location: "Chennai",
-        image: "PVR.jpg"
-    
-      },
-      {
-        name: "INOX City Center",
-        location: "Coimbatore",
-        image: "INOX.jpeg"
-      },
-      {
-        name: "Sathyam Cinemas",
-        location: "Madurai",
-        image: "SATHYAM.png"
-      },
-      {
-        name: "Luxe IMAX",
-        location: "Bangalore",
-        image: "IMAX.jpeg"
-      }
+    allVenues = Array.isArray(data) && data.length ? data : [
+      { name: "PVR Cinemas",    location: "Chennai",     image: "PVR.jpg"      },
+      { name: "INOX City Center", location: "Coimbatore", image: "INOX.jpeg"   },
+      { name: "Sathyam Cinemas",location: "Madurai",     image: "SATHYAM.png" },
+      { name: "Luxe IMAX",      location: "Bangalore",   image: "IMAX.jpeg"   }
     ];
 
-    venues.forEach(v => {
-      const card = document.createElement("div");
-      card.className = "venue-card card";
-      card.innerHTML = `
-        <div class="venue-img-wrap">
-          <img src="${v.image}" alt="${v.name}" class="venue-img"
-               onerror="this.src='assets/default-venue.png'" />
+    msg.textContent = "";
+    buildVenueCards();
 
-          <span class="venue-badge">Now Showing</span>
-          <span class="venue-rating">⭐ 4.5</span>
-          <span class="venue-location">📍 ${v.location}</span>
-        </div>
+    /* Prefetch show-data for all venues in parallel */
+    await Promise.all(allVenues.map(v => fetchShowData(v.name)));
 
-        <div class="venue-content">
-          <h3>${v.name}</h3>
-          <p>Premium experience</p>
+    /* auto-pick today */
+    const todayChip = strip.querySelector(".date-chip");
+    if (todayChip) todayChip.click();
 
-          <div class="venue-actions">
-            <button class="btn ghost" data-preview>Preview</button>
-            <button class="btn-primary" data-name="${v.name}">Book</button>
-          </div>
-        </div>
-      `;
-      container.appendChild(card);
-    });
-
-    venMsg.textContent = "";
   } catch (err) {
-    venMsg.textContent = "Failed to load venues.";
+    msg.textContent = "Failed to load theatres.";
     console.error(err);
   }
 }
 
-/* ---------- Click handlers ---------- */
-document.addEventListener("click", (e)=>{
-  if (e.target.matches(".btn-primary")) {
-    const card = e.target.closest(".venue-card");
+/* ── FETCH SHOW DATA PER VENUE ──────────────────────────── */
+async function fetchShowData(venueName) {
+  try {
+    const res  = await fetch(`${API_BASE}/showdata/${encodeURIComponent(venueName)}`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    const data = await res.json();
+    if (data && typeof data === "object" && !data.message) {
+      showData[venueName] = data; // { screenName: [times] }
+    }
+  } catch (e) { /* ignore */ }
+}
 
-    const selectedVenue = {
-      name: e.target.dataset.name,
-      location: card.querySelector("p").textContent,
-      image: card.querySelector(".venue-img").src
-    };
+/* ── BUILD VENUE CARDS (skeleton, timings filled later) ──── */
+function buildVenueCards() {
+  const container = document.getElementById("venuesContainer");
+  container.innerHTML = "";
 
-    localStorage.setItem("selectedVenue", JSON.stringify(selectedVenue));
+  allVenues.forEach(v => {
+    const safeId = v.name.replace(/\s+/g, "-");
+    const card   = document.createElement("div");
+    card.className  = "venue-card";
+    card.dataset.venue = v.name;
 
-    // clear downstream selections only
-    localStorage.removeItem("selectedScreen");
-    localStorage.removeItem("selectedDate");
-    localStorage.removeItem("selectedTime");
+    card.innerHTML = `
+      <div class="vc-top">
+        <div class="vc-img-wrap">
+          <img class="vc-img" src="${v.image}" alt="${v.name}"
+               onerror="this.src='assets/default-venue.png'" />
+          <div class="vc-img-overlay"></div>
+        </div>
+        <div class="vc-info">
+          <h3 class="vc-name">🎬 ${v.name}</h3>
+          <div class="vc-loc">📍 ${v.location}</div>
+          <div class="vc-rating">⭐ 4.5 &nbsp;· &nbsp;Premium</div>
+          <div class="vc-tags">
+            <span class="vc-tag">Dolby Atmos</span>
+            <span class="vc-tag">4K</span>
+            <span class="vc-tag">M-Ticket</span>
+          </div>
+        </div>
+      </div>
+      <div class="vc-shows" id="shows-${safeId}">
+        <p class="no-date-msg">← Select a date above to see show times</p>
+      </div>
+    `;
 
-    location.href = "screens.html";
-  }
+    document.getElementById("venuesContainer").appendChild(card);
+  });
+}
 
-  if (e.target.matches("button[data-preview]")) {
-    alert("VR preview coming soon");
-  }
+/* ── RENDER TIMINGS for all venues on date change ─────────── */
+function renderAllTimings() {
+  allVenues.forEach(v => {
+    const safeId  = v.name.replace(/\s+/g, "-");
+    const showsEl = document.getElementById(`shows-${safeId}`);
+    if (!showsEl) return;
+
+    const screens = showData[v.name]; // { screenName: [times] }
+
+    if (!screens || Object.keys(screens).length === 0) {
+      showsEl.innerHTML = `<p class="no-date-msg" style="color:var(--muted)">No shows available at this theatre.</p>`;
+      return;
+    }
+
+    let html = "";
+    Object.entries(screens).forEach(([screen, times]) => {
+      if (!Array.isArray(times) || times.length === 0) return;
+      const safeScreen = `${v.name}|||${screen}`;
+      html += `
+        <div class="screen-row">
+          <div class="sr-label">🖥 ${screen}</div>
+          <div class="sr-times">
+            ${times.map(t => `
+              <button class="t-chip"
+                data-venue="${escHtml(v.name)}"
+                data-screen="${escHtml(screen)}"
+                data-time="${escHtml(t)}"
+                data-loc="${escHtml(v.location)}"
+                data-img="${escHtml(v.image)}">
+                ${t}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    });
+
+    showsEl.innerHTML = html || `<p class="no-date-msg">No shows on this day.</p>`;
+  });
+}
+
+function escHtml(str) {
+  return String(str).replace(/"/g, "&quot;");
+}
+
+/* ── TIME CHIP CLICK ─────────────────────────────────────── */
+document.addEventListener("click", e => {
+  const chip = e.target.closest(".t-chip");
+  if (!chip) return;
+
+  /* highlight */
+  document.querySelectorAll(".t-chip").forEach(c => c.classList.remove("selected"));
+  chip.classList.add("selected");
+
+  /* save to state */
+  selection.venue    = chip.dataset.venue;
+  selection.screen   = chip.dataset.screen;
+  selection.time     = chip.dataset.time;
+  selection.venueMeta = { name: chip.dataset.venue, location: chip.dataset.loc, image: chip.dataset.img };
+
+  /* save to localStorage */
+  localStorage.setItem("selectedVenue",  JSON.stringify(selection.venueMeta));
+  localStorage.setItem("selectedScreen", selection.screen);
+  localStorage.setItem("selectedDate",   activeDate);
+  localStorage.setItem("selectedTime",   selection.time);
+
+  showProceedBar();
 });
 
-/* ---------- misc ---------- */
-refreshBtn.addEventListener("click", loadVenues);
+/* ── PROCEED BAR ─────────────────────────────────────────── */
+function showProceedBar() {
+  const bar     = document.getElementById("proceedBar");
+  const dateObj = new Date(activeDate + "T00:00:00");
+  const dateStr = dateObj.toLocaleDateString("en-US", { weekday:"short", day:"numeric", month:"short" });
 
-logoutBtn.addEventListener("click", ()=>{
-  localStorage.clear();
-  location.href = "login.html";
+  document.getElementById("pbMovie").textContent = selectedMovie;
+  document.getElementById("pbSub").innerHTML =
+    `<strong>${selection.venue}</strong> &nbsp;·&nbsp; ${selection.screen} &nbsp;·&nbsp; ${dateStr} &nbsp;·&nbsp; ${selection.time}`;
+
+  bar.style.display = "flex";
+  document.body.classList.add("bar-open");
+}
+
+function hideProceedBar() {
+  document.getElementById("proceedBar").style.display = "none";
+  document.body.classList.remove("bar-open");
+}
+
+document.getElementById("proceedBtn").onclick = () => {
+  if (!selection.venue || !selection.time || !activeDate) return;
+  location.href = "seatselection.html";
+};
+
+/* ── FILTER CHIPS (visual only for now) ──────────────────── */
+document.querySelectorAll(".filter-chip").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".filter-chip").forEach(b => b.classList.remove("on"));
+    btn.classList.add("on");
+  };
 });
 
-/* ---------- init ---------- */
+/* ── INIT ────────────────────────────────────────────────── */
 loadVenues();
 </script>
+
+<script src="js/script.js"></script>
 </body>
 </html>

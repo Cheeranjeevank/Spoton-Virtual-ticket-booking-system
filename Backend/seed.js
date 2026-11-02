@@ -23,7 +23,8 @@ const Screen = sequelize.define("Screen", {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   name: DataTypes.STRING,
   tags: DataTypes.ARRAY(DataTypes.TEXT),
-  timings: DataTypes.ARRAY(DataTypes.TEXT)
+  timings: DataTypes.ARRAY(DataTypes.TEXT),
+  seats_per_row: { type: DataTypes.INTEGER, defaultValue: 10 }
 }, { tableName: "screens", timestamps: false });
 
 // ---------- Seat Category ----------
@@ -98,8 +99,9 @@ const seedData = [
 
 async function run() {
   try {
-    console.log("🔌 Connecting to PostgreSQL...");
+    console.log("🔌 Connecting to PostgreSQL & syncing models...");
     await sequelize.authenticate();
+    await sequelize.sync();
 
     console.log("🧹 Clearing old data...");
     await SeatCategory.destroy({ where: {} });
@@ -120,7 +122,8 @@ async function run() {
           theatre_id: theatre.id,
           name: screenData.name,
           tags: screenData.tags,
-          timings: screenData.timings
+          timings: screenData.timings,
+          seats_per_row: screenData.layout.seatsPerRow
         });
 
         // Convert layout → seat_categories

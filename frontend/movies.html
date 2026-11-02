@@ -116,7 +116,7 @@
       </div>
 
       <div class="movies-grid" id="moviesGrid">
-
+        <!-- Skeleton placeholders shown until JS runs -->
         <div class="movie-card" data-movie="Interstellar" data-genre="Sci-Fi">
           <div class="movie-poster-wrap">
             <img src="assets/images/interstellar.jpg" class="movie-img" alt="Interstellar" />
@@ -769,10 +769,11 @@ document.getElementById("themeToggle").addEventListener("click", () => {
   }
 })();
 
-// Movie selection
+// Movie selection → detail page
 function selectMovie(movie) {
   localStorage.setItem("selectedMovie", movie);
-  location.href = "venues.html";
+  if (window.spNavigate) spNavigate(`moviedetail.html?movie=${encodeURIComponent(movie)}`);
+  else location.href = `moviedetail.html?movie=${encodeURIComponent(movie)}`;
 }
 
 document.querySelectorAll('.movie-card').forEach(card => {

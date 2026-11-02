@@ -162,16 +162,99 @@ body.neon-page {
 .muted {
   color: var(--muted);
 }
+
+/* Floating 360/180 Viewer Section styling */
+#viewerSection {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 380px;
+  height: 310px;
+  z-index: 1000;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 16px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 20px rgba(96, 165, 250, 0.25);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transform: translateY(20px);
+  opacity: 0;
+}
+
+#viewerSection.show {
+  display: flex;
+  transform: translateY(0);
+  opacity: 1;
+}
+
+#viewerSection.minimized {
+  height: 44px;
+  width: 220px;
+}
+
+.viewer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  user-select: none;
+}
+
+.viewer-header h3 {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin: 0;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.viewer-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.viewer-ctrl-btn {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  padding: 0 6px;
+  font-size: 1.1rem;
+  line-height: 1;
+  opacity: 0.6;
+  transition: opacity 0.2s, transform 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  width: 20px;
+  border-radius: 4px;
+}
+
+.viewer-ctrl-btn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.1);
+}
 </style>
 </head>
 
 <body class="neon-page">
 
 
-<header class="nav-header">
-  <a href="timings.html" class="logo-link"><h1>🎟️ SpotOn</h1></a>
-  <div>
-    <button id="backBtn" class="btn-secondary">Back</button>
+<header class="nav-header" style="justify-content:space-between;display:flex;align-items:center;padding:.7rem 1.4rem">
+  <a href="venues.html" class="logo-link" style="text-decoration:none"><h1 style="margin:0;font-size:1.2rem">🎟️ SpotOn</h1></a>
+  <div id="sessionTimer">⏱ <span id="timerDisplay">10:00</span></div>
+  <div style="display:flex;gap:.5rem">
+    <button id="backBtn" class="btn-secondary">← Back</button>
     <button id="logoutBtn" class="btn-secondary">Logout</button>
   </div>
 </header>
@@ -197,13 +280,10 @@ const date = localStorage.getItem("selectedDate");
 const time = localStorage.getItem("selectedTime");
 
 if (!movie) location.href = "movies.html";
-else if (!venueStr) location.href = "venues.html";
-else if (!screen) location.href = "screens.html";
-else if (!date) location.href = "calendar.html";
-else if (!time) location.href = "timings.html";
+else if (!venueStr || !screen || !date || !time) location.href = "venues.html";
 
 /* ================= CONFIG ================= */
-const seatConfig = {
+let seatConfig = {
   rows:["A","B","C","D","E"],
   seatsPerRow:8,
   rowToCategory:{
@@ -268,7 +348,7 @@ function updateSummary(){
   const total = selectedSeats.reduce((sum,s)=>{
     const row = s.replace(/[0-9]/g,"");
     const cat = seatConfig.rowToCategory[row];
-    return sum + seatConfig.prices[cat];
+    return sum + (seatConfig.prices[cat] || 0);
   },0);
 
   document.getElementById("msg").textContent =
@@ -284,9 +364,11 @@ function renderLegend(){
   const l = document.getElementById("legend");
   l.innerHTML="";
   seatConfig.legendOrder.forEach(c=>{
-    const d=document.createElement("div");
-    d.innerHTML=`<span style="display:inline-block;width:16px;height:16px;background:${categoryColor(c)};border-radius:4px"></span> ${c} ₹${seatConfig.prices[c]}`;
-    l.appendChild(d);
+    if (seatConfig.prices[c] !== undefined) {
+      const d=document.createElement("div");
+      d.innerHTML=`<span style="display:inline-block;width:16px;height:16px;background:${categoryColor(c)};border-radius:4px"></span> ${c} ₹${seatConfig.prices[c]}`;
+      l.appendChild(d);
+    }
   });
 }
 
@@ -310,6 +392,13 @@ async function loadSeats(){
     c.innerHTML = "⚠️ Failed to load seats. Check backend.";
     return;
   }
+
+  // Update dynamic config from backend
+  if (data.seatConfig) {
+    seatConfig = data.seatConfig;
+    renderLegend();
+  }
+
   bookedSeats = [...(data.booked || []), ...(data.locked || [])];
   c.innerHTML="";
   console.log("BOOKED SEATS:", bookedSeats);
@@ -348,87 +437,225 @@ function toggleSeat(div, seat) {
   if (selectedSeats.includes(seat)) {
     selectedSeats = selectedSeats.filter(s => s !== seat);
     div.classList.remove("selected");
+
+    // Hide viewer if no seats left
+    if (selectedSeats.length === 0) {
+      const viewerSection = document.getElementById("viewerSection");
+      if (viewerSection) {
+        viewerSection.classList.remove("show");
+        setTimeout(() => {
+          if (selectedSeats.length === 0) viewerSection.style.display = "none";
+        }, 300);
+      }
+    } else {
+      // Re-trigger preview for the last selected seat
+      const lastSeat = selectedSeats[selectedSeats.length - 1];
+      const lastRow = lastSeat.replace(/[0-9]/g, "");
+      const lastCategory = seatConfig?.rowToCategory?.[lastRow];
+      const lastNum = parseInt(lastSeat.replace(/[a-zA-Z]/g, ""), 10);
+      if (typeof startViewer === "function" && lastCategory) {
+        startViewer(lastCategory, lastNum, lastSeat);
+      }
+    }
   } else {
     if (selectedSeats.length >= seatConfig.maxSeats) {
-      msg.textContent = "Max 6 seats allowed";
+      document.getElementById("msg").textContent = "Max 6 seats allowed";
       return;
     }
 
     selectedSeats.push(seat);
     div.classList.add("selected");
 
-    // 🎥 Trigger 360° Viewer
+    const seatNum = parseInt(seat.replace(/[a-zA-Z]/g, ""), 10);
+
+    // 🎥 Trigger 180° Panoramic Viewer
     if (typeof startViewer === "function" && category) {
-      startViewer(category);
+      startViewer(category, seatNum, seat);
     }
   }
 
   updateSummary();
 }
 
-/* ================= SOCKET ================= */
-socket.on("bookingCreated",data=>{
-  if(data.show!==showId) return;
-  document.querySelectorAll(".seat").forEach(s=>{
-    if(s.textContent===data.seat){
+/* ================= SOCKET — real-time seat states ================= */
+socket.on("bookingCreated", data => {
+  if (data.show !== showId) return;
+  document.querySelectorAll(".seat").forEach(s => {
+    if (s.textContent === data.seat) {
       s.classList.add("booked");
-      s.classList.remove("selected");
-      s.onclick=null;
+      s.classList.remove("selected", "seat-locked-other");
+      s.onclick = null;
     }
   });
-  selectedSeats=selectedSeats.filter(s=>s!==data.seat);
+  selectedSeats = selectedSeats.filter(s => s !== data.seat);
   updateSummary();
+  updatePriceBar();
 });
 
-/* ================= SUMMARY ================= */
-document.getElementById("summaryBtn").onclick=()=>{
-  const payload={ show:showId, seats:selectedSeats };
-  const priced=selectedSeats.map(s=>{
-    const r=s.replace(/[0-9]/g,"");
-    return { seat:s, category:seatConfig.rowToCategory[r], price:seatConfig.prices[seatConfig.rowToCategory[r]] };
+socket.on("seatLocked", data => {
+  if (data.show !== showId) return;
+  document.querySelectorAll(".seat").forEach(s => {
+    if (s.textContent === data.seat && !s.classList.contains("selected") && !s.classList.contains("booked")) {
+      s.classList.add("seat-locked-other");
+      s.onclick = null;
+      if (typeof showToast === "function") showToast(`Seat ${data.seat} is being selected by someone else`, "warn", 3000);
+    }
   });
+});
 
-  localStorage.setItem("checkoutPayload",JSON.stringify(payload));
-  localStorage.setItem("selectedSeats",JSON.stringify(priced));
-  localStorage.setItem("selectedDate",date);
-  location.href="summary.html";
+socket.on("seatUnlocked", data => {
+  if (data.show !== showId) return;
+  document.querySelectorAll(".seat").forEach(s => {
+    if (s.textContent === data.seat && s.classList.contains("seat-locked-other")) {
+      s.classList.remove("seat-locked-other");
+      s.onclick = () => toggleSeat(s, data.seat);
+    }
+  });
+});
+
+/* ================= LIVE PRICE BAR ================= */
+// Inject price bar HTML
+(function(){
+  const bar = document.createElement("div");
+  bar.id = "priceSummaryBar";
+  bar.innerHTML = `
+    <div class="psb-breakdown" id="psbBreakdown"></div>
+    <div style="display:flex;align-items:center;gap:1rem;flex-shrink:0">
+      <div class="psb-total">Total: ₹<span id="psbTotal">0</span></div>
+      <button id="summaryBtn" class="btn-primary" disabled style="border-radius:12px;padding:.6rem 1.4rem">Proceed →</button>
+    </div>
+  `;
+  document.body.appendChild(bar);
+})();
+
+function updatePriceBar() {
+  const bar     = document.getElementById("priceSummaryBar");
+  const breakdown = document.getElementById("psbBreakdown");
+  const totalEl   = document.getElementById("psbTotal");
+  const btn       = document.getElementById("summaryBtn");
+
+  if (selectedSeats.length === 0) {
+    bar.classList.remove("visible");
+    btn.disabled = true;
+    return;
+  }
+  bar.classList.add("visible");
+
+  // Tally by category
+  const tally = {};
+  let total = 0;
+  const FEE = 30;
+  selectedSeats.forEach(seat => {
+    const row = seat.replace(/[0-9]/g, "");
+    const cat = seatConfig.rowToCategory[row];
+    const price = seatConfig.prices[cat] || 0;
+    tally[cat] = (tally[cat] || 0) + 1;
+    total += price;
+  });
+  total += FEE * selectedSeats.length;
+
+  breakdown.innerHTML = Object.entries(tally).map(([cat, qty]) =>
+    `<span class="psb-item"><strong>${qty}× ${cat}</strong> ₹${seatConfig.prices[cat] * qty}</span>`
+  ).join("") + `<span class="psb-item">+<strong>₹${FEE * selectedSeats.length}</strong> fee</span>`;
+
+  // Animate total change
+  const prev = totalEl.textContent;
+  totalEl.textContent = total;
+  if (prev !== String(total)) {
+    totalEl.classList.remove("pop");
+    void totalEl.offsetWidth;
+    totalEl.classList.add("pop");
+  }
+
+  btn.disabled = false;
+}
+
+/* ================= COUNTDOWN TIMER ================= */
+let timerInterval = null;
+let timerSeconds  = null;
+
+function startTimer() {
+  const timerEl  = document.getElementById("sessionTimer");
+  const displayEl = document.getElementById("timerDisplay");
+  if (timerInterval) return; // already running
+
+  const SESSION_KEY = "spoton_seat_session_end";
+  const stored = sessionStorage.getItem(SESSION_KEY);
+  const endTime = stored ? parseInt(stored, 10) : Date.now() + 10 * 60 * 1000;
+  sessionStorage.setItem(SESSION_KEY, endTime);
+
+  timerEl.style.display = "flex";
+
+  timerInterval = setInterval(() => {
+    const remaining = Math.max(0, Math.floor((endTime - Date.now()) / 1000));
+    const m = String(Math.floor(remaining / 60)).padStart(2, "0");
+    const s = String(remaining % 60).padStart(2, "0");
+    displayEl.textContent = `${m}:${s}`;
+
+    if (remaining <= 120) timerEl.classList.add("urgent");
+    if (remaining === 120 && typeof showToast === "function") {
+      showToast("⚠️ 2 minutes left — complete your booking!", "warn", 5000);
+    }
+
+    if (remaining === 0) {
+      clearInterval(timerInterval);
+      sessionStorage.removeItem(SESSION_KEY);
+      if (typeof showToast === "function") showToast("Session expired. Please select seats again.", "error", 5000);
+      setTimeout(() => location.href = "venues.html", 2500);
+    }
+  }, 1000);
+}
+
+/* Patch toggleSeat to also update price bar and start timer */
+const _origToggle = toggleSeat;
+window.toggleSeat = function(div, seat) {
+  _origToggle(div, seat);
+  updatePriceBar();
+  if (selectedSeats.length === 1) startTimer();
 };
+
+/* ================= SUMMARY / SNACKS NAV ================= */
+document.addEventListener("click", e => {
+  if (!e.target.closest("#summaryBtn")) return;
+  const payload = { show: showId, seats: selectedSeats };
+  const priced  = selectedSeats.map(s => {
+    const r = s.replace(/[0-9]/g, "");
+    return { seat: s, category: seatConfig.rowToCategory[r], price: seatConfig.prices[seatConfig.rowToCategory[r]] };
+  });
+  localStorage.setItem("checkoutPayload",  JSON.stringify(payload));
+  localStorage.setItem("selectedSeats",    JSON.stringify(priced));
+  localStorage.setItem("selectedDate",     date);
+  location.href = "snacks.html";
+});
 
 /* ================= NAV ================= */
-document.getElementById("backBtn").onclick=()=>history.back();
-document.getElementById("logoutBtn").onclick=()=>{
-  localStorage.clear();
-  location.href="login.html";
-};
+document.getElementById("backBtn").onclick = () => location.href = "venues.html";
+document.getElementById("logoutBtn").onclick = () => { localStorage.clear(); location.href = "login.html"; };
 
 /* ================= INIT ================= */
 renderLegend();
 loadSeats();
-updateSummary();
+updatePriceBar();
 </script>
 
-<!-- ✅ 360° Screen Preview — Upgraded Panoramic Viewer -->
-<section id="viewerSection" style="margin-top:2rem;display:none">
-  <div style="text-align:center;margin-bottom:1rem">
-    <h3 style="margin:0">🎥 360° Seat View</h3>
-    <p id="viewerLabel" class="muted" style="margin:.3rem 0 0">Select a seat to preview its view</p>
+<!-- ✅ 180° Screen Preview — Floating Panoramic Viewer in right corner -->
+<section id="viewerSection">
+  <div class="viewer-header">
+    <h3 id="viewerTitle">🎥 180° Seat View</h3>
+    <div class="viewer-controls">
+      <button id="minimizeViewerBtn" class="viewer-ctrl-btn" title="Minimize">—</button>
+      <button id="closeViewerBtn" class="viewer-ctrl-btn" title="Close">×</button>
+    </div>
   </div>
 
   <div id="viewer" style="
+    flex: 1;
     width: 100%;
-    max-width: 750px;
-    height: 420px;
-    margin: auto;
-    border-radius: 16px;
     overflow: hidden;
     background: #000;
     touch-action: none;
     cursor: grab;
     position: relative;
-    border: 1px solid rgba(255,255,255,0.12);
-    box-shadow:
-      0 0 30px rgba(96,165,250,.3),
-      0 0 70px rgba(192,132,252,.2);
   ">
     <img id="viewerImg"
          src=""
@@ -452,12 +679,12 @@ updateSummary();
       position: absolute;
       top: 12px;
       left: 12px;
-      padding: 6px 14px;
+      padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.8rem;
+      font-size: 0.7rem;
       font-weight: 600;
       backdrop-filter: blur(10px);
-      background: rgba(0,0,0,0.5);
+      background: rgba(0,0,0,0.6);
       border: 1px solid rgba(255,255,255,0.15);
       z-index: 10;
     "></div>
@@ -465,24 +692,28 @@ updateSummary();
     <!-- Drag hint -->
     <div id="dragHint" style="
       position: absolute;
-      bottom: 16px;
+      bottom: 12px;
       left: 50%;
       transform: translateX(-50%);
-      padding: 6px 16px;
+      padding: 4px 12px;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 0.65rem;
       backdrop-filter: blur(10px);
-      background: rgba(0,0,0,0.6);
+      background: rgba(0,0,0,0.7);
       border: 1px solid rgba(255,255,255,0.1);
       color: rgba(255,255,255,0.7);
       z-index: 10;
       transition: opacity 0.5s ease;
+      white-space: nowrap;
     ">← Drag to look around →</div>
+  </div>
+  <div id="viewerLabel" class="muted" style="padding: 6px 12px; font-size: 0.75rem; border-top: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.2);">
+    Select a seat to preview its view
   </div>
 </section>
 
 <script>
-/* ================= UPGRADED 360° PANORAMIC VIEWER ================= */
+/* ================= UPGRADED 180° PANORAMIC VIEWER ================= */
 (function() {
   const viewerSection = document.getElementById("viewerSection");
   const viewerImg = document.getElementById("viewerImg");
@@ -490,6 +721,8 @@ updateSummary();
   const viewerBadge = document.getElementById("viewerBadge");
   const viewerLabel = document.getElementById("viewerLabel");
   const dragHint = document.getElementById("dragHint");
+  const minimizeBtn = document.getElementById("minimizeViewerBtn");
+  const closeBtn = document.getElementById("closeViewerBtn");
 
   if (!viewerSection || !viewerImg || !viewer) return;
 
@@ -516,7 +749,7 @@ updateSummary();
     viewerImg.style.left = currentX + "px";
   }
 
-  window.startViewer = function(category) {
+  window.startViewer = function(category, seatNum, seatId) {
     activeCategory = category;
     currentX = 0;
 
@@ -525,15 +758,18 @@ updateSummary();
 
     // Update badge
     const cat = categoryLabels[category] || categoryLabels.Normal;
-    viewerBadge.textContent = cat.text;
+    viewerBadge.textContent = `${seatId ? 'Seat ' + seatId + ' • ' : ''}${cat.text}`;
     viewerBadge.style.borderColor = cat.color;
     viewerBadge.style.color = cat.color;
 
     // Update label
-    viewerLabel.textContent = `Viewing from ${category} section`;
+    viewerLabel.textContent = `Viewing perspective from ${category} seat ${seatId || ''}`;
 
     // Show viewer
-    viewerSection.style.display = "block";
+    viewerSection.style.display = "flex";
+    setTimeout(() => {
+      viewerSection.classList.add("show");
+    }, 10);
 
     // Reset drag hint
     if (dragHint) {
@@ -543,16 +779,57 @@ updateSummary();
 
     // Wait for image to load to get dimensions
     viewerImg.onload = () => {
-      imgWidth = viewerImg.naturalWidth * (viewer.offsetHeight / viewerImg.naturalHeight);
+      // Calculate scaled image width based on container height
+      const height = viewer.offsetHeight || 230;
+      imgWidth = viewerImg.naturalWidth * (height / viewerImg.naturalHeight);
       viewerImg.style.width = imgWidth + "px";
       containerWidth = viewer.offsetWidth;
 
-      // Start centered
-      currentX = -(imgWidth - containerWidth) / 2;
+      const maxScroll = Math.max(0, imgWidth - containerWidth);
+      if (seatNum && seatConfig.seatsPerRow > 1) {
+        // Find position of the seat in the row
+        const ratio = (seatNum - 1) / (seatConfig.seatsPerRow - 1);
+        
+        // Pan the image dynamically based on seat ratio:
+        // Far left seats (ratio = 0) pan to show the screen on the right.
+        // Far right seats (ratio = 1) pan to show the screen on the left.
+        // Center seats (ratio = 0.5) look straight ahead (center of the image).
+        const factor = 0.25 + 0.5 * ratio;
+        currentX = -maxScroll * factor;
+      } else {
+        // Start centered
+        currentX = -maxScroll / 2;
+      }
       updatePosition();
     };
+  };
 
-    viewerSection.scrollIntoView({ behavior: "smooth", block: "center" });
+  /* Minimize toggle */
+  minimizeBtn.onclick = () => {
+    viewerSection.classList.toggle("minimized");
+    if (viewerSection.classList.contains("minimized")) {
+      minimizeBtn.textContent = "+";
+      minimizeBtn.title = "Maximize";
+    } else {
+      minimizeBtn.textContent = "—";
+      minimizeBtn.title = "Minimize";
+      // Refit image sizes on restore
+      if (viewerImg.src) {
+        const height = viewer.offsetHeight || 230;
+        imgWidth = viewerImg.naturalWidth * (height / viewerImg.naturalHeight);
+        viewerImg.style.width = imgWidth + "px";
+        containerWidth = viewer.offsetWidth;
+        updatePosition();
+      }
+    }
+  };
+
+  /* Close handler */
+  closeBtn.onclick = () => {
+    viewerSection.classList.remove("show");
+    setTimeout(() => {
+      viewerSection.style.display = "none";
+    }, 300);
   };
 
   /* Desktop drag */
@@ -600,7 +877,6 @@ updateSummary();
     e.preventDefault();
   }, { passive: false });
 })();
-
 </script>
 </body>
 </html>

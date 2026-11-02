@@ -208,5 +208,99 @@ if (document.getElementById("bookingTable")) {
   loadDashboardBookings();
 }
 
+/* ===========================================================
+   GLOBAL THEME INIT (apply on every page load)
+=========================================================== */
+(function () {
+  const saved = localStorage.getItem("spoton-theme");
+  if (saved === "light") document.documentElement.classList.add("light");
+
+  // Wire any theme toggle button present on the page
+  const toggle = document.getElementById("themeToggle");
+  if (toggle) {
+    toggle.textContent = document.documentElement.classList.contains("light") ? "☀️" : "🌙";
+    toggle.addEventListener("click", () => {
+      const isLight = document.documentElement.classList.toggle("light");
+      localStorage.setItem("spoton-theme", isLight ? "light" : "dark");
+      toggle.textContent = isLight ? "☀️" : "🌙";
+    });
+  }
+})();
+
+
+/* ===========================================================
+   TOAST LOADER — lazy-load toast.js on any page
+=========================================================== */
+(function () {
+  if (typeof window.showToast !== "undefined") return; // already loaded
+  const s = document.createElement("script");
+  s.src = "js/toast.js";
+  document.head.appendChild(s);
+})();
+
+
+/* ===========================================================
+   MOBILE BOTTOM NAV INJECTION
+=========================================================== */
+(function () {
+  // Don't inject on login/signup pages
+  const noNav = ["login.html", "register.html", "check.html", "verify.html"];
+  const page = location.pathname.split("/").pop() || "index.html";
+  if (noNav.includes(page)) return;
+
+  // Determine active tab
+  function isActive(href) {
+    return page === href ? "active" : "";
+  }
+
+  const nav = document.createElement("nav");
+  nav.className = "sp-mob-nav";
+  nav.setAttribute("aria-label", "Mobile navigation");
+  nav.innerHTML = `
+    <a href="main.html" class="${isActive("main.html")}" id="mn-home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>
+        <polyline points="9 22 9 12 15 12 15 22"/>
+      </svg>
+      Home
+    </a>
+    <a href="movies.html" class="${isActive("movies.html")}" id="mn-movies">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect width="20" height="15" x="2" y="4.5" rx="2"/>
+        <path d="m10 8 6 4-6 4Z"/>
+      </svg>
+      Movies
+    </a>
+    <a href="dashboard.html" class="${isActive("dashboard.html")}" id="mn-bookings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+        <path d="M13 5v2M13 17v2M13 11v2"/>
+      </svg>
+      Bookings
+    </a>
+    <a href="dashboard.html#profile" class="" id="mn-profile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="8" r="5"/>
+        <path d="M20 21a8 8 0 0 0-16 0"/>
+      </svg>
+      Profile
+    </a>
+  `;
+  document.body.appendChild(nav);
+})();
+
+
+/* ===========================================================
+   PAGE TRANSITION HELPER
+   Usage: spNavigate("target.html")
+=========================================================== */
+window.spNavigate = function (href) {
+  if (document.startViewTransition) {
+    document.startViewTransition(() => { location.href = href; });
+  } else {
+    location.href = href;
+  }
+};
+
 
 // End of script

@@ -44,6 +44,7 @@
           <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
         </svg>
       </button>
+      <a href="admin.html" id="adminLink" style="display:none;padding:6px 12px;border-radius:10px;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.3);color:#f87171;font-size:.8rem;font-weight:700;text-decoration:none">⚙️ Admin</a>
 
       <div class="db-user-badge" id="userBadge">
         <div class="db-avatar" id="userAvatar">U</div>
@@ -158,10 +159,11 @@
               <th>Date</th>
               <th>Seat</th>
               <th>Status</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody id="bookingsBody">
-            <tr><td colspan="6" class="db-empty">Loading bookings...</td></tr>
+            <tr><td colspan="7" class="db-empty">Loading bookings...</td></tr>
           </tbody>
         </table>
       </div>
@@ -533,6 +535,19 @@
   background: rgba(251,191,36,0.15);
   color: #fbbf24;
 }
+.db-badge-used {
+  background: rgba(96,165,250,0.15);
+  color: #93c5fd;
+}
+.db-badge-cancelled {
+  background: rgba(239,68,68,0.12);
+  color: #f87171;
+  text-decoration: line-through;
+}
+.db-action-btn {
+  padding: 4px 10px; border-radius: 8px; font-size: .72rem; font-weight: 600;
+  cursor: pointer; transition: all .2s;
+}
 
 /* Empty state */
 .db-empty-state {
@@ -674,6 +689,8 @@ try {
   // Show Staff Portal for staff/admin
   if (['staff', 'admin'].includes(payload.role)) {
     document.getElementById("staffLink").style.display = "flex";
+    const adminLink = document.getElementById("adminLink");
+    if (adminLink) adminLink.style.display = "inline-flex";
   }
 } catch(e) {}
 
@@ -724,44 +741,146 @@ async function loadBookings() {
 
     emptyState.style.display = "none";
     totalEl.textContent = data.length;
-    upcomingEl.textContent = Math.min(data.length, 3);
+
+    // Count upcoming: bookings with future dates embedded in show string
+    let upcoming = 0;
+    let spent = 0;
 
     data.forEach((b, i) => {
       const showParts = b.show.split(" | ");
-      const movie = showParts[0] || b.show;
-      const venue = showParts[1] || "—";
-      const date = showParts[3] || new Date(b.time).toLocaleDateString();
+      const movie     = showParts[0] || b.show;
+      const venue     = showParts[1] || "—";
+      const dateStr   = showParts[3] || "";
+
+      if (b.status === "PAID") spent += (b.amount || 0);
+      try {
+        if (new Date(dateStr) >= new Date()) upcoming++;
+      } catch {}
+
+      const statusClass = {
+        PAID:      "db-badge-success",
+        PENDING:   "db-badge-pending",
+        USED:      "db-badge-used",
+        CANCELLED: "db-badge-cancelled"
+      }[b.status] || "db-badge-pending";
 
       const tr = document.createElement("tr");
+      tr.id = `row-${b.id}`;
       tr.innerHTML = `
         <td>${i + 1}</td>
         <td><strong>${movie}</strong></td>
         <td>${venue}</td>
-        <td>${date}</td>
+        <td style="font-size:.8rem;color:var(--muted)">${dateStr || "—"}</td>
         <td>${b.seat}</td>
-        <td><span class="db-badge db-badge-success">Confirmed</span></td>
+        <td><span class="db-badge ${statusClass}">${b.status}</span></td>
+        <td style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">
+          ${b.status === "PAID" || b.status === "USED"
+            ? `<button class="db-action-btn" onclick="showQR('${b.id}', this)" style="background:rgba(96,165,250,.12);color:#93c5fd;border:1px solid rgba(96,165,250,.25)">🔍 QR</button>` : ""}
+          ${b.status === "PAID"
+            ? `<button class="db-action-btn" onclick="cancelBooking('${b.id}', this)" style="background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.25)">✕ Cancel</button>` : ""}
+        </td>
       `;
       tbody.appendChild(tr);
     });
 
+    upcomingEl.textContent = upcoming;
+
   } catch (err) {
     console.error("Error loading bookings:", err);
     document.getElementById("bookingsBody").innerHTML =
-      `<tr><td colspan="6" class="db-empty">❌ Server unreachable</td></tr>`;
+      `<tr><td colspan="7" class="db-empty">❌ Server unreachable</td></tr>`;
   }
+}
+
+// --- QR Viewer ---
+async function showQR(bookingId, btn) {
+  btn.textContent = "…";
+  try {
+    const res = await fetch(`${DASH_API}/ticket/${bookingId}`, {
+      headers: { Authorization: "Bearer " + token }
+    });
+    const { qr, ticket } = await res.json();
+    const tr = document.getElementById(`row-${bookingId}`);
+    // Toggle QR row
+    const existing = document.getElementById(`qr-row-${bookingId}`);
+    if (existing) { existing.remove(); btn.textContent = "🔍 QR"; return; }
+    const qrRow = document.createElement("tr");
+    qrRow.id = `qr-row-${bookingId}`;
+    
+    qrRow.innerHTML = `<td colspan="7" style="padding:0">
+      <div style="display:flex;background:var(--glass-bg);padding:1.5rem;gap:2rem;align-items:center;border-bottom:1px solid var(--glass-border)">
+        <div style="flex-shrink:0;background:#fff;padding:10px;border-radius:12px;box-shadow:0 0 30px rgba(96,165,250,.2)">
+          <img src="${qr}" style="width:140px;height:140px;display:block" alt="QR Code" />
+        </div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem">
+            <div>
+              <div style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Booking ID: ${ticket.bookingId}</div>
+              <div style="font-size:1.3rem;font-weight:800;color:var(--text);margin-top:4px">${ticket.movie}</div>
+              <div style="font-size:.9rem;color:#93c5fd;font-weight:500">${ticket.venue} • ${ticket.screen}</div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-size:1.1rem;font-weight:700">${ticket.date}</div>
+              <div style="font-size:.9rem;color:var(--muted)">${ticket.time}</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:2rem;padding-top:1rem;border-top:1px dashed rgba(255,255,255,.1)">
+            <div>
+              <div style="font-size:.75rem;color:var(--muted)">SEATS</div>
+              <div style="font-size:1rem;font-weight:600">${ticket.seats.join(', ')}</div>
+            </div>
+            <div>
+              <div style="font-size:.75rem;color:var(--muted)">PASSENGER</div>
+              <div style="font-size:1rem;font-weight:600">${ticket.passenger}</div>
+            </div>
+            <div style="flex:1;text-align:right">
+              <span class="db-badge ${ticket.status === 'PAID' ? 'db-badge-success' : 'db-badge-used'}" style="font-size:.85rem;padding:6px 14px">${ticket.status}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </td>`;
+    
+    tr.after(qrRow);
+    btn.textContent = "🔍 QR";
+  } catch { btn.textContent = "Error"; }
+}
+
+// --- Cancel Booking ---
+async function cancelBooking(bookingId, btn) {
+  if (!confirm("Cancel this booking? This cannot be undone.")) return;
+  btn.textContent = "…";
+  try {
+    const res = await fetch(`${DASH_API}/admin/bookings/${bookingId}/cancel`, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token }
+    });
+    if (res.ok) {
+      const row = document.getElementById(`row-${bookingId}`);
+      const badge = row.querySelector(".db-badge");
+      badge.className = "db-badge db-badge-cancelled";
+      badge.textContent = "CANCELLED";
+      btn.remove();
+      if (typeof showToast === "function") showToast("Booking cancelled successfully", "info");
+    } else {
+      btn.textContent = "✕ Cancel";
+      if (typeof showToast === "function") showToast("Could not cancel. Try again.", "error");
+    }
+  } catch { btn.textContent = "Error"; }
 }
 
 // Refresh
 document.getElementById("refreshBtn").addEventListener("click", loadBookings);
 
 // --- Socket.IO realtime ---
-const socket = io(DASH_API.replace("/api", ""));
-
-socket.on("connect", () => console.log("✅ Socket connected"));
-socket.on("bookingCreated", (booking) => {
-  showToast(`🎟️ Booking confirmed — Seat ${booking.seat}`);
-  loadBookings();
-});
+// Socket is already initialized in js/script.js, we just attach our specific listeners here.
+if (typeof socket !== 'undefined' && socket) {
+  socket.on("connect", () => console.log("✅ Dashboard Socket connected"));
+  socket.on("bookingCreated", (booking) => {
+    if (typeof showToast === "function") showToast(`🎟️ Booking confirmed — Seat ${booking.seat}`);
+    loadBookings();
+  });
+}
 
 function showToast(message) {
   const toast = document.getElementById("toast");

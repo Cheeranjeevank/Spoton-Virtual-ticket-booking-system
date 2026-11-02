@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Add Snacks • SpotOn</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { background: var(--bg); min-height: 100vh; }
+    body::before {
+      content: ""; position: fixed; inset: 0;
+      background: radial-gradient(circle at 20% 30%, rgba(96,165,250,.13), transparent 50%),
+                  radial-gradient(circle at 80% 70%, rgba(192,132,252,.13), transparent 50%);
+      pointer-events: none; z-index: -1;
+    }
+    .sn-header {
+      background: rgba(8,12,22,.95); backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--glass-border);
+      padding: .7rem 1.5rem;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .sn-header h1 { font-size: 1.1rem; margin: 0; }
+    .sn-main { max-width: 1000px; margin: 0 auto; padding: 2rem 1.2rem 5rem; }
+    .sn-hero {
+      text-align: center; margin-bottom: 2rem;
+    }
+    .sn-hero h2 { font-size: 1.6rem; font-weight: 800; margin-bottom: .4rem; }
+    .sn-hero p  { color: var(--muted); font-size: .9rem; }
+
+    .sn-section-title {
+      font-size: .72rem; text-transform: uppercase; letter-spacing: .08em;
+      color: var(--muted); font-weight: 700;
+      display: flex; align-items: center; gap: .6rem;
+      margin-bottom: 1rem;
+    }
+    .sn-section-title::after { content: ""; flex: 1; height: 1px; background: var(--glass-border); }
+
+    /* PROCEED BAR */
+    #snackBar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      background: rgba(8,12,22,.97); backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(96,165,250,.2);
+      padding: .85rem 1.5rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    }
+    .snack-summary { font-size: .85rem; color: var(--muted); }
+    .snack-summary strong { color: #93c5fd; font-size: 1rem; }
+    .btn-skip {
+      padding: .6rem 1.2rem; border-radius: 12px;
+      border: 1px solid var(--glass-border); background: none;
+      color: var(--muted); cursor: pointer; font-size: .85rem;
+      transition: all .2s;
+    }
+    .btn-skip:hover { color: var(--text); border-color: rgba(255,255,255,.25); }
+    .btn-add {
+      padding: .68rem 1.6rem; border-radius: 12px; border: none;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      color: #fff; font-size: .9rem; font-weight: 700;
+      cursor: pointer; box-shadow: 0 0 20px rgba(96,165,250,.4);
+      transition: transform .15s, box-shadow .2s;
+    }
+    .btn-add:hover { transform: scale(1.04); box-shadow: 0 0 30px rgba(96,165,250,.6); }
+  </style>
+</head>
+<body class="neon-page">
+
+  <header class="sn-header">
+    <a href="seatselection.html" style="text-decoration:none;color:var(--text);font-weight:800;font-size:1.1rem">🎟️ SpotOn</a>
+    <div style="font-size:.82rem;color:var(--muted)" id="snackMovieMeta">—</div>
+    <button id="themeToggle" style="background:none;border:1px solid var(--glass-border);border-radius:8px;padding:.3rem .6rem;color:var(--text);cursor:pointer">🌙</button>
+  </header>
+
+  <main class="sn-main">
+    <div class="sn-hero">
+      <h2>🍿 Add Snacks & Drinks</h2>
+      <p>Pre-order and skip the queue at the counter</p>
+    </div>
+
+    <!-- COMBO DEALS -->
+    <div class="sn-section-title">Combo Deals</div>
+    <div class="snack-grid" id="comboGrid"></div>
+
+    <br/>
+
+    <!-- A LA CARTE -->
+    <div class="sn-section-title" style="margin-top:1rem">À La Carte</div>
+    <div class="snack-grid" id="alaCarteGrid"></div>
+  </main>
+
+  <!-- BOTTOM BAR -->
+  <div id="snackBar">
+    <div class="snack-summary">
+      <div id="snackCountLabel">No items selected</div>
+      <strong id="snackTotalLabel">₹0</strong>
+    </div>
+    <div style="display:flex;gap:.6rem">
+      <button class="btn-skip" id="skipBtn">Skip →</button>
+      <button class="btn-add"  id="addBtn">Add to Order →</button>
+    </div>
+  </div>
+
+<script>
+/* ── GUARDS ─────────────────────────────────────────────── */
+const movie   = localStorage.getItem("selectedMovie");
+const venueStr = localStorage.getItem("selectedVenue");
+const screen  = localStorage.getItem("selectedScreen");
+if (!movie || !venueStr || !screen) location.href = "venues.html";
+
+/* ── META STRIP ─────────────────────────────────────────── */
+document.getElementById("snackMovieMeta").textContent =
+  `${movie} · ${JSON.parse(venueStr || "{}").name || ""}`;
+
+/* ── MENU DATA ──────────────────────────────────────────── */
+const COMBOS = [
+  { id: "c1", emoji: "🍿🥤", name: "Classic Combo",      desc: "Large Popcorn + Cola",       price: 299 },
+  { id: "c2", emoji: "🍿🍿", name: "Duo Bucket",          desc: "2× Medium Popcorn",           price: 349 },
+  { id: "c3", emoji: "🌯🥤", name: "Nachos Combo",        desc: "Nachos + Cheese Dip + Cola",  price: 329 },
+  { id: "c4", emoji: "🍟🥤", name: "Snack Attack",        desc: "Fries + Onion Rings + Soda",  price: 359 },
+];
+
+const ALA = [
+  { id: "a1", emoji: "🍿",  name: "Salted Popcorn",    desc: "Regular",     price: 120 },
+  { id: "a2", emoji: "🍿",  name: "Butter Popcorn",    desc: "Large",       price: 150 },
+  { id: "a3", emoji: "🥤",  name: "Coca-Cola",         desc: "500ml",       price: 80  },
+  { id: "a4", emoji: "🧃",  name: "Fruit Punch",       desc: "Chilled",     price: 90  },
+  { id: "a5", emoji: "🌯",  name: "Nachos + Cheese",   desc: "With dip",    price: 170 },
+  { id: "a6", emoji: "🍟",  name: "French Fries",      desc: "Crispy",      price: 130 },
+  { id: "a7", emoji: "🧁",  name: "Brownie",           desc: "Warm, fudgy", price: 110 },
+  { id: "a8", emoji: "☕",  name: "Hot Coffee",        desc: "Cappuccino",  price: 100 },
+];
+
+/* ── STATE ──────────────────────────────────────────────── */
+const cart = {}; // { id: qty }
+
+/* ── RENDER ─────────────────────────────────────────────── */
+function renderGrid(items, containerId) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = items.map(item => `
+    <div class="snack-card" id="scard-${item.id}">
+      <div class="snack-emoji">${item.emoji}</div>
+      <div class="snack-name">${item.name}</div>
+      <div class="snack-price">₹${item.price} <span style="color:var(--muted);font-weight:400">· ${item.desc}</span></div>
+      <div class="qty-control">
+        <button class="qty-btn" onclick="adjust('${item.id}', -1)">−</button>
+        <span class="qty-display" id="qty-${item.id}">0</span>
+        <button class="qty-btn" onclick="adjust('${item.id}', +1)">+</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+renderGrid(COMBOS, "comboGrid");
+renderGrid(ALA,    "alaCarteGrid");
+
+/* ── ADJUST QTY ─────────────────────────────────────────── */
+const ALL_ITEMS = [...COMBOS, ...ALA];
+
+function adjust(id, delta) {
+  cart[id] = Math.max(0, (cart[id] || 0) + delta);
+  document.getElementById(`qty-${id}`).textContent = cart[id];
+  updateBar();
+}
+
+function updateBar() {
+  let count = 0; let total = 0;
+  ALL_ITEMS.forEach(item => {
+    const qty = cart[item.id] || 0;
+    count += qty;
+    total += qty * item.price;
+  });
+  document.getElementById("snackCountLabel").textContent =
+    count === 0 ? "No items selected" : `${count} item${count !== 1 ? "s" : ""} selected`;
+  document.getElementById("snackTotalLabel").textContent = `₹${total}`;
+}
+
+/* ── PROCEED ─────────────────────────────────────────────── */
+function goToSummary() {
+  const selectedSnacks = ALL_ITEMS
+    .filter(i => (cart[i.id] || 0) > 0)
+    .map(i => ({ name: i.name, qty: cart[i.id], price: i.price }));
+  localStorage.setItem("selectedSnacks", JSON.stringify(selectedSnacks));
+  location.href = "summary.html";
+}
+
+document.getElementById("skipBtn").onclick = () => {
+  localStorage.setItem("selectedSnacks", JSON.stringify([]));
+  location.href = "summary.html";
+};
+document.getElementById("addBtn").onclick = goToSummary;
+</script>
+
+<script src="js/script.js"></script>
+<script src="js/toast.js"></script>
+</body>
+</html>

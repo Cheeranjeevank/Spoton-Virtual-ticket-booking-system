@@ -34,11 +34,23 @@ const Screen = sequelize.define("Screen", {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   name: DataTypes.TEXT,
   tags: DataTypes.ARRAY(DataTypes.TEXT),
-  timings: DataTypes.ARRAY(DataTypes.TEXT)
+  timings: DataTypes.ARRAY(DataTypes.TEXT),
+  seats_per_row: { type: DataTypes.INTEGER, defaultValue: 10 }
 }, { tableName: "screens", timestamps: false });
+
+// ---------- Seat Category ----------
+const SeatCategory = sequelize.define("SeatCategory", {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  row_name: DataTypes.TEXT,
+  category: DataTypes.TEXT,
+  price: DataTypes.INTEGER
+}, { tableName: "seat_categories", timestamps: false });
 
 Theatre.hasMany(Screen, { foreignKey: "theatre_id" });
 Screen.belongsTo(Theatre, { foreignKey: "theatre_id" });
+
+Screen.hasMany(SeatCategory, { foreignKey: "screen_id" });
+SeatCategory.belongsTo(Screen, { foreignKey: "screen_id" });
 
 // ---------- User ----------
 const User = sequelize.define("User", {
@@ -174,7 +186,7 @@ app.post("/api/login", async (req, res) => {
 });
 
 /* ====================== ADMIN / STAFF MGMT ====================== */
-app.post("/api/admin/promote", async (req, res) => {
+app.post("/api/admin/promote", auth, staffOnly, async (req, res) => {
   const { email, role } = req.body;
   try {
     const user = await User.findOne({ where: { email } });
@@ -189,8 +201,49 @@ app.post("/api/admin/promote", async (req, res) => {
   }
 });
 
+/* Admin: list all bookings with user email */
+app.get("/api/admin/bookings", auth, staffOnly, async (req, res) => {
+  try {
+    const bookings = await Booking.findAll({ order: [["createdAt", "DESC"]] });
+    // Enrich with user email
+    const userIds = [...new Set(bookings.map(b => b.user_id))];
+    const users   = await User.findAll({ where: { id: userIds } });
+    const userMap = Object.fromEntries(users.map(u => [u.id, u.email]));
+    res.json(bookings.map(b => ({ ...b.toJSON(), user_email: userMap[b.user_id] || "—" })));
+  } catch (err) {
+    res.status(500).json({ message: "Failed to fetch bookings" });
+  }
+});
+
+/* Admin: list all users */
+app.get("/api/admin/users", auth, staffOnly, async (req, res) => {
+  try {
+    const users = await User.findAll({
+      attributes: ["id", "name", "email", "role", "createdAt"],
+      order: [["createdAt", "DESC"]]
+    });
+    res.json(users);
+  } catch (err) {
+    res.status(500).json({ message: "Failed to fetch users" });
+  }
+});
+
+/* Admin: cancel a booking */
+app.post("/api/admin/bookings/:id/cancel", auth, staffOnly, async (req, res) => {
+  try {
+    const booking = await Booking.findByPk(req.params.id);
+    if (!booking) return res.status(404).json({ message: "Booking not found" });
+    booking.status = "CANCELLED";
+    await booking.save();
+    res.json({ message: "Booking cancelled" });
+  } catch (err) {
+    res.status(500).json({ message: "Cancel failed" });
+  }
+});
+
 /* ====================== BOOKINGS ====================== */
 app.get("/api/bookings", auth, async (req, res) => {
+
   const bookings = await Booking.findAll({
     where: { user_id: req.user },
     order: [["createdAt", "DESC"]]
@@ -311,12 +364,12 @@ app.get("/api/ticket/:id", auth, async (req, res) => {
     if (!booking || booking.user_id !== req.user)
       return res.status(403).json({ message: "Not allowed" });
 
-    if (booking.status !== "PAID")
+    if (!["PAID", "USED"].includes(booking.status))
       return res.status(400).json({ message: "Ticket not paid" });
 
     // Group bookings (same user, show, and within 30s window)
     const windowStart = new Date(new Date(booking.createdAt).getTime() - 30000);
-    const windowEnd = new Date(new Date(booking.createdAt).getTime() + 30000);
+    const windowEnd   = new Date(new Date(booking.createdAt).getTime() + 30000);
 
     const related = await Booking.findAll({
       where: {
@@ -326,27 +379,45 @@ app.get("/api/ticket/:id", auth, async (req, res) => {
       }
     });
 
-    const seats = related.map(b => b.seat).join(", ");
     const showParts = booking.show.split(" | ");
-    const movie = showParts[0] || "SpotOn Movie";
-    const venue = showParts[1] || "";
+    const movie  = showParts[0] || "SpotOn Movie";
+    const venue  = showParts[1] || "";
     const screen = showParts[2] || "";
+    const date   = showParts[3] || "";
+    const time   = showParts[4] || "";
+    const seats  = related.map(b => b.seat);
 
-    const qrData = {
-      id: booking.id,
+    // Fetch user name/email for the ticket
+    const user = await User.findByPk(req.user, { attributes: ["name", "email"] });
+
+    /* ── QR PAYLOAD — full ticket details embedded in the code ── */
+    const ticketPayload = {
+      spoton: true,
+      bookingId:   booking.id,
       movie,
       venue,
       screen,
-      seats: related.map(b => b.seat)
+      date,
+      time,
+      seats,
+      status:      booking.status,
+      bookedAt:    new Date(booking.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+      passenger:   user?.name || "Guest"
     };
 
-    // Use Host header for dynamic public URL
-    const host = req.headers.host || "localhost:5507";
-    const protocol = host.includes("localhost") ? "http" : "https";
-    const publicUrl = `${protocol}://${host}/check.html?id=${booking.id}`;
+    // Encode as compact JSON string in the QR
+    const qr = await QRCode.toDataURL(JSON.stringify(ticketPayload), {
+      errorCorrectionLevel: "M",
+      margin: 2,
+      width:  320,
+      color:  { dark: "#0f172a", light: "#ffffff" }
+    });
 
-    const qr = await QRCode.toDataURL(publicUrl);
-    res.json({ qr, seats });
+    res.json({
+      qr,
+      ticket: ticketPayload,
+      seatCount: seats.length
+    });
   } catch (err) {
     console.error("QR Error:", err);
     res.status(500).json({ message: "QR generation failed" });
@@ -528,9 +599,37 @@ app.get("/api/seats/:showId", async (req, res) => {
     const booked = bookedRows.map(b => b.seat);
     const locked = lockedRows.map(l => l.seat);
 
-    // Seat layout (matches frontend)
-    const rows = ["A", "B", "C", "D", "E"];
-    const seatsPerRow = 8;
+    // Default fallback seat config
+    let rows = ["A", "B", "C", "D", "E"];
+    let seatsPerRow = 8;
+    let rowToCategory = { A: "VIP", B: "VIP", C: "Premium", D: "Normal", E: "Normal" };
+    let prices = { VIP: 350, Premium: 220, Normal: 150 };
+
+    // Try parsing showId (Format: Movie | Venue | Screen | Date | Time)
+    const parts = showId.split(" | ");
+    if (parts.length >= 3) {
+      const venueName = parts[1].trim();
+      const screenName = parts[2].trim();
+
+      const theatre = await Theatre.findOne({ where: { venue: venueName } });
+      if (theatre) {
+        const screen = await Screen.findOne({ where: { theatre_id: theatre.id, name: screenName } });
+        if (screen) {
+          const seatCategories = await SeatCategory.findAll({ where: { screen_id: screen.id } });
+          if (seatCategories && seatCategories.length > 0) {
+            seatsPerRow = screen.seats_per_row || 10;
+            // Get unique rows sorted alphabetically
+            rows = [...new Set(seatCategories.map(sc => sc.row_name))].sort();
+            rowToCategory = {};
+            prices = {};
+            seatCategories.forEach(sc => {
+              rowToCategory[sc.row_name] = sc.category;
+              prices[sc.category] = sc.price;
+            });
+          }
+        }
+      }
+    }
 
     const seats = [];
     rows.forEach(r => {
@@ -542,7 +641,15 @@ app.get("/api/seats/:showId", async (req, res) => {
     res.json({
       seats,
       booked,
-      locked
+      locked,
+      seatConfig: {
+        rows,
+        seatsPerRow,
+        rowToCategory,
+        prices,
+        legendOrder: ["VIP", "Premium", "Normal"],
+        maxSeats: 6
+      }
     });
 
   } catch (err) {

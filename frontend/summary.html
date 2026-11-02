@@ -225,10 +225,30 @@ seats.forEach(s => {
   total += s.price;
 });
 
-html += `</div>
+html += `</div>`;
+
+/* ---- Snacks ---- */
+const snacks = JSON.parse(localStorage.getItem("selectedSnacks") || "[]");
+let snackTotal = 0;
+if (snacks.length > 0) {
+  html += `<h3 style="margin:1rem 0 .5rem">🍿 Snacks & Drinks</h3><div class="seats-list">`;
+  snacks.forEach(sn => {
+    const sub = sn.qty * sn.price;
+    snackTotal += sub;
+    html += `<span class="seat-chip" style="border-color:#34d399;color:#34d399">${sn.qty}× ${sn.name} — ₹${sub}</span>`;
+  });
+  html += `</div>`;
+}
+
+/* ---- Fee ---- */
+const FEE = 30 * seats.length;
+html += `
+  <div class="summary-row"><span class="summary-label">🎟️ Seats Subtotal</span><span class="summary-value">₹${total}</span></div>
+  ${snackTotal > 0 ? `<div class="summary-row"><span class="summary-label">🍿 Snacks</span><span class="summary-value">₹${snackTotal}</span></div>` : ""}
+  <div class="summary-row"><span class="summary-label">💳 Convenience Fee</span><span class="summary-value">₹${FEE}</span></div>
   <div class="total-row">
-    <span>Total</span>
-    <span>₹${total}</span>
+    <span>Grand Total</span>
+    <span style="color:#93c5fd">₹${total + snackTotal + FEE}</span>
   </div>
 `;
 

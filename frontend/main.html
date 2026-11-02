@@ -213,24 +213,23 @@
       </nav>
     </div>
   </footer>
-
   <script src="js/script.js"></script>
-
-/* Mouse-reactive glow on glass elements */
-document.querySelectorAll('.card, .panel, .feature, .hero-art').forEach(el => {
-  el.addEventListener('mousemove', (e) => {
-    const r = el.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * 100;
-    const y = ((e.clientY - r.top) / r.height) * 100;
-    el.style.setProperty('--mx', x + '%');
-    el.style.setProperty('--my', y + '%');
+  <script>
+  /* Mouse-reactive glow on glass elements */
+  document.querySelectorAll('.card, .panel, .feature, .hero-art').forEach(el => {
+    el.addEventListener('mousemove', (e) => {
+      const r = el.getBoundingClientRect();
+      const x = ((e.clientX - r.left) / r.width) * 100;
+      const y = ((e.clientY - r.top) / r.height) * 100;
+      el.style.setProperty('--mx', x + '%');
+      el.style.setProperty('--my', y + '%');
+    });
   });
-});
 
-/* Auto dark/light */
-if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-  document.documentElement.classList.add('light');
-}
-</script>
+  /* Auto dark/light */
+  if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+    document.documentElement.classList.add('light');
+  }
+  </script>
 </body>
 </html>
