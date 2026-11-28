@@ -1265,3 +1265,89 @@ html.light {
 .qty-display {
   font-size: 1rem; font-weight: 700; min-width: 24px; text-align: center;
 }
+
+
+/* ===== BMS THEME OVERRIDES ===== */
+body { background: #1C1C28; }
+
+:root {
+  --bg: #1C1C28;
+  --glass-bg: rgba(255,255,255,0.05);
+  --glass-border: rgba(255,255,255,0.10);
+  --text: #FFFFFF;
+  --muted: #AAA9B2;
+  --primary: #F84464;
+  --secondary: #FF6B88;
+  --blur: blur(12px);
+  --radius: 12px;
+  --shadow: 0 4px 20px rgba(0,0,0,0.5);
+  --gold-1: #D4AF37;
+  --gold-2: #B8960C;
+  --glow: 0 0 20px rgba(248,68,100,0.3);
+}
+
+.sp-logo span,
+.db-logo span {
+  background: linear-gradient(135deg, #F84464, #FF6B88);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.btn,
+.pay-btn,
+.btn-add {
+  background: linear-gradient(135deg, #F84464, #e02d4f) !important;
+  box-shadow: 0 4px 15px rgba(248,68,100,0.4) !important;
+}
+
+.sp-tab.active {
+  background: rgba(248,68,100,0.15);
+  border-color: rgba(248,68,100,0.5);
+  color: #F84464;
+}
+
+.movie-card:hover {
+  box-shadow: 0 0 30px rgba(248,68,100,0.4), 0 8px 30px rgba(0,0,0,0.5);
+}
+
+.adm-nav-item.active {
+  color: #F84464;
+  border-left-color: #F84464;
+  background: rgba(248,68,100,0.08);
+}
+
+.badge.paid {
+  background: rgba(248,68,100,0.2);
+  color: #F84464;
+  border: 1px solid rgba(248,68,100,0.4);
+}
+
+.snack-card:hover {
+  border-color: rgba(248,68,100,0.4) !important;
+  box-shadow: 0 0 24px rgba(248,68,100,0.25) !important;
+}
+
+.snack-price {
+  color: #F84464 !important;
+}
+
+.qty-btn:hover {
+  border-color: #F84464 !important;
+  background: rgba(248,68,100,0.15) !important;
+  color: #F84464 !important;
+}
+
+.psb-total {
+  color: #F84464 !important;
+}
+
+.sp-mob-nav a.active,
+.sp-mob-nav a:hover {
+  color: #F84464 !important;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: rgba(248,68,100,0.5) !important;
+  box-shadow: 0 0 12px rgba(248,68,100,0.2) !important;
+}

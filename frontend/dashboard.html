@@ -73,7 +73,7 @@
     <!-- KPI Cards -->
     <section class="db-kpis">
       <div class="db-kpi">
-        <div class="db-kpi-icon" style="background:rgba(96,165,250,0.15);color:#6ea8fe">
+        <div class="db-kpi-icon" style="background:rgba(248,68,100,0.15);color:#F84464">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
             <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
           </svg>
@@ -85,7 +85,7 @@
       </div>
 
       <div class="db-kpi">
-        <div class="db-kpi-icon" style="background:rgba(192,132,252,0.15);color:#c084fc">
+        <div class="db-kpi-icon" style="background:rgba(255,107,136,0.15);color:#FF6B88">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
             <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
           </svg>
@@ -215,8 +215,8 @@
 
 .neon-page {
   background:
-    radial-gradient(circle at 20% 30%, rgba(96,165,250,.15), transparent 45%),
-    radial-gradient(circle at 80% 70%, rgba(192,132,252,.15), transparent 45%),
+    radial-gradient(circle at 20% 30%, rgba(248,68,100,.10), transparent 45%),
+    radial-gradient(circle at 80% 70%, rgba(255,107,136,.08), transparent 45%),
     var(--bg);
   min-height: 100vh;
 }
@@ -227,7 +227,7 @@
   top: 0;
   z-index: 1000;
   backdrop-filter: blur(20px) saturate(180%);
-  background: rgba(15,15,30,0.85);
+  background: rgba(20,20,31,0.9);
   border-bottom: 1px solid rgba(255,255,255,0.06);
 }
 .db-header-inner {
@@ -247,8 +247,9 @@
   margin-right: 1rem;
 }
 .db-logo span {
-  background: linear-gradient(135deg, #6ea8fe, #a78bfa);
+  background: linear-gradient(135deg, #F84464, #FF6B88);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
@@ -273,8 +274,8 @@
   color: var(--text);
 }
 .db-nav-link.active {
-  background: rgba(96,165,250,0.12);
-  color: #6ea8fe;
+  background: rgba(248,68,100,0.15);
+  color: #F84464;
 }
 
 .db-spacer { flex: 1; }
@@ -295,7 +296,7 @@
 }
 .db-icon-btn:hover {
   background: rgba(255,255,255,0.1);
-  border-color: rgba(96,165,250,0.3);
+  border-color: rgba(248,68,100,0.3);
 }
 .db-logout-btn:hover {
   border-color: rgba(248,113,113,0.4);
@@ -318,7 +319,7 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: linear-gradient(135deg, #6ea8fe, #7c3aed);
+  background: linear-gradient(135deg, #F84464, #FF6B88);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -354,17 +355,17 @@
   gap: 8px;
   padding: 10px 22px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #6ea8fe, #7c3aed);
+  background: linear-gradient(135deg, #F84464, #e02d4f);
   color: #fff;
   text-decoration: none;
   font-weight: 600;
   font-size: 0.9rem;
   transition: all 0.3s ease;
-  box-shadow: 0 0 20px rgba(96,165,250,0.3);
+  box-shadow: 0 0 20px rgba(248,68,100,0.3);
 }
 .db-book-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 0 30px rgba(96,165,250,0.5), 0 0 60px rgba(192,132,252,0.3);
+  box-shadow: 0 0 30px rgba(248,68,100,0.5);
 }
 
 /* ---------- KPI CARDS ---------- */
@@ -388,8 +389,8 @@
 .db-kpi:hover {
   transform: translateY(-3px);
   box-shadow:
-    0 0 20px rgba(96,165,250,0.25),
-    0 0 50px rgba(192,132,252,0.15);
+    0 0 20px rgba(248,68,100,0.25),
+    0 0 50px rgba(0,0,0,0.4);
 }
 .db-kpi-icon {
   width: 44px;
@@ -442,8 +443,8 @@
 }
 .db-tab:hover { color: var(--text); }
 .db-tab.active {
-  background: rgba(96,165,250,0.15);
-  color: #6ea8fe;
+  background: rgba(248,68,100,0.15);
+  color: #F84464;
 }
 
 /* ---------- PANELS ---------- */
@@ -536,8 +537,8 @@
   color: #fbbf24;
 }
 .db-badge-used {
-  background: rgba(96,165,250,0.15);
-  color: #93c5fd;
+  background: rgba(255,107,136,0.15);
+  color: #FF6B88;
 }
 .db-badge-cancelled {
   background: rgba(239,68,68,0.12);
@@ -563,7 +564,7 @@
   display: inline-block;
   padding: 10px 24px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #6ea8fe, #7c3aed);
+  background: linear-gradient(135deg, #F84464, #e02d4f);
   color: #fff;
   text-decoration: none;
   font-weight: 600;
@@ -572,7 +573,7 @@
 }
 .db-cta-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 0 20px rgba(96,165,250,0.4);
+  box-shadow: 0 0 20px rgba(248,68,100,0.4);
 }
 
 /* ---------- PROFILE ---------- */
@@ -586,7 +587,7 @@
   width: 72px;
   height: 72px;
   border-radius: 18px;
-  background: linear-gradient(135deg, #6ea8fe, #7c3aed);
+  background: linear-gradient(135deg, #F84464, #FF6B88);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -623,9 +624,9 @@
   right: 20px;
   padding: 12px 20px;
   border-radius: 12px;
-  background: rgba(15,15,30,0.95);
+  background: rgba(20,20,31,0.95);
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(96,165,250,0.3);
+  border: 1px solid rgba(248,68,100,0.3);
   color: var(--text);
   font-size: 0.88rem;
   z-index: 9999;
@@ -775,7 +776,7 @@ async function loadBookings() {
         <td><span class="db-badge ${statusClass}">${b.status}</span></td>
         <td style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">
           ${b.status === "PAID" || b.status === "USED"
-            ? `<button class="db-action-btn" onclick="showQR('${b.id}', this)" style="background:rgba(96,165,250,.12);color:#93c5fd;border:1px solid rgba(96,165,250,.25)">🔍 QR</button>` : ""}
+            ? `<button class="db-action-btn" onclick="showQR('${b.id}', this)" style="background:rgba(248,68,100,.12);color:#F84464;border:1px solid rgba(248,68,100,.25)">🔍 QR</button>` : ""}
           ${b.status === "PAID"
             ? `<button class="db-action-btn" onclick="cancelBooking('${b.id}', this)" style="background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.25)">✕ Cancel</button>` : ""}
         </td>
@@ -809,7 +810,7 @@ async function showQR(bookingId, btn) {
     
     qrRow.innerHTML = `<td colspan="7" style="padding:0">
       <div style="display:flex;background:var(--glass-bg);padding:1.5rem;gap:2rem;align-items:center;border-bottom:1px solid var(--glass-border)">
-        <div style="flex-shrink:0;background:#fff;padding:10px;border-radius:12px;box-shadow:0 0 30px rgba(96,165,250,.2)">
+        <div style="flex-shrink:0;background:#fff;padding:10px;border-radius:12px;box-shadow:0 0 30px rgba(248,68,100,.2)">
           <img src="${qr}" style="width:140px;height:140px;display:block" alt="QR Code" />
         </div>
         <div style="flex:1">
@@ -817,7 +818,7 @@ async function showQR(bookingId, btn) {
             <div>
               <div style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Booking ID: ${ticket.bookingId}</div>
               <div style="font-size:1.3rem;font-weight:800;color:var(--text);margin-top:4px">${ticket.movie}</div>
-              <div style="font-size:.9rem;color:#93c5fd;font-weight:500">${ticket.venue} • ${ticket.screen}</div>
+              <div style="font-size:.9rem;color:#F84464;font-weight:500">${ticket.venue} • ${ticket.screen}</div>
             </div>
             <div style="text-align:right">
               <div style="font-size:1.1rem;font-weight:700">${ticket.date}</div>

@@ -1,882 +1,924 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>SpotOn — Seat Selection</title>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Select Seats • SpotOn</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
 
-<link rel="stylesheet" href="style.css"/>
-
-<script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
-<script>
-  function _getSocketBase() {
-    const o = window.location.origin;
-    if (o.includes(".devtunnels.ms")) return o;
-    if (o.includes("localhost") || o.includes("127.0.0.1")) return "http://localhost:5507";
-    return o;
+  <!-- Three.js import-map (must be before any module scripts) -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+    }
   }
-  const socket = io(_getSocketBase());
-</script>
+  </script>
 
-<style>
-:root {
-  --panel: #0f1318;
-  --text: #f6f7f9;
-  --muted: #c2c7d1;
-  --primary: #6ea8fe;
-}
+  <style>
+    /* BMS-STYLE SEAT SELECTION PAGE */
 
-body.neon-page {
-  background: var(--bg);
-  color: var(--text);
-  font-family: Inter, system-ui;
-  margin: 0;
-  position: relative;
-  overflow-x: hidden;
-}
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
+    body {
+      background: #1C1C28;
+      color: #fff;
+      font-family: 'Nunito', 'Inter', sans-serif;
+      min-height: 100vh;
+      padding-bottom: 80px;
+    }
 
-.nav-header,
-.container,
-.seat,
-.btn-primary,
-.btn-secondary {
-  background: var(--glass-bg);
-  backdrop-filter: var(--blur);
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    0 0 8px var(--primary),
-    0 0 15px var(--secondary);
-  border-radius: 8px;
-  color: var(--text);
-}
+    /* HEADER */
+    .ss-header {
+      background: #14141F;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .ss-logo { font-size: 1.3rem; font-weight: 900; color: #fff; text-decoration: none; }
+    .ss-logo span { color: #F84464; }
+    .ss-breadcrumb {
+      font-size: 0.78rem;
+      color: #AAA9B2;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+    .ss-breadcrumb strong { color: #fff; }
+    .ss-breadcrumb .sep { color: rgba(255,255,255,0.3); }
+    .ss-header-right { display: flex; align-items: center; gap: 0.8rem; }
 
-.nav-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem;
-}
+    /* Session timer */
+    #sessionTimer {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.8rem;
+      border-radius: 999px;
+      border: 1px solid rgba(248,68,100,0.4);
+      background: rgba(248,68,100,0.1);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #F84464;
+    }
+    #sessionTimer.urgent {
+      animation: pulse-red 1s infinite;
+    }
+    @keyframes pulse-red {
+      0%,100% { box-shadow: 0 0 0 0 rgba(248,68,100,0); }
+      50% { box-shadow: 0 0 0 4px rgba(248,68,100,0.3); }
+    }
 
-.container {
-  max-width: 1000px;
-  margin: 2rem auto;
-  padding: 1rem;
-}
+    /* MAIN LAYOUT */
+    .ss-layout {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 0;
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .ss-layout { grid-template-columns: 1fr; }
+      .ss-view-panel { display: none; }
+    }
 
-.row {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 0.6rem;
-  align-items: center;
-  justify-content: center;
-}
+    /* LEFT: SEAT MAP */
+    .ss-map-panel { padding-right: 1.5rem; }
 
-.seat {
-  width: 44px;
-  height: 44px;
-  color: #fff;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  border: 1.5px solid var(--primary);
-  transition: box-shadow 0.3s ease, border-color 0.3s ease, color 0.3s ease, background 0.3s ease;
-  background: rgba(255,255,255,0.08);
-  min-width: 44px;
-  user-select: none;
-  position: relative;
-}
-.seatContainer {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    margin-top: 1rem;
-}
+    /* Screen graphic */
+    .ss-screen-wrap {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    .ss-screen {
+      display: inline-block;
+      width: min(90%, 600px);
+      height: 6px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
+      border-radius: 50%;
+      box-shadow: 0 0 40px 4px rgba(255,255,255,0.2), 0 0 80px 10px rgba(255,255,255,0.08);
+      margin-bottom: 0.5rem;
+    }
+    .ss-screen-arc {
+      width: min(90%, 600px);
+      height: 30px;
+      margin: 0 auto;
+      border: 2px solid rgba(255,255,255,0.15);
+      border-bottom: none;
+      border-radius: 80% 80% 0 0 / 100% 100% 0 0;
+      position: relative;
+    }
+    .ss-screen-label {
+      font-size: 0.7rem;
+      color: rgba(255,255,255,0.4);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-top: 0.5rem;
+    }
 
-.seat:hover:not(.booked):not(.selected) {
-  box-shadow:
-    0 0 8px var(--primary),
-    0 0 15px var(--primary),
-    0 0 20px var(--secondary);
-  border-color: var(--primary);
-  color: var(--primary);
-}
+    /* Seat rows */
+    .ss-rows { display: flex; flex-direction: column; gap: 0.5rem; align-items: center; }
+    .ss-row {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .ss-row-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #AAA9B2;
+      width: 22px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .ss-row-seats { display: flex; gap: 0.35rem; flex-wrap: nowrap; }
+    .ss-row-gap { width: 1.2rem; flex-shrink: 0; }
 
-.seat.selected {
-  background: linear-gradient(135deg, #6ea8fe, #a78bfa);
-  color: #000;
-  box-shadow:
-    0 0 12px #6ea8fe,
-    0 0 25px #a78bfa;
-  border-color: #a78bfa;
-}
+    /* Individual seat */
+    .ss-seat {
+      width: 34px;
+      height: 32px;
+      border-radius: 6px 6px 4px 4px;
+      border: 1.5px solid;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.65rem;
+      font-weight: 700;
+      transition: all 0.15s ease;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .ss-seat::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: 4px;
+      right: 4px;
+      height: 4px;
+      border-radius: 4px 4px 0 0;
+      background: inherit;
+      border: inherit;
+      border-bottom: none;
+    }
 
-.seat.booked {
-  background: #b91c1c;
-  cursor: not-allowed;
-  border-color: #7f1d1d;
-  box-shadow: none;
-  color: #fff;
-}
+    /* Seat states */
+    .ss-seat.available-vip     { background: rgba(212,175,55,0.12); border-color: #D4AF37; color: #D4AF37; }
+    .ss-seat.available-premium { background: rgba(139,92,246,0.12); border-color: #8B5CF6; color: #8B5CF6; }
+    .ss-seat.available-normal  { background: rgba(61,168,74,0.12);  border-color: #3DA84A; color: #3DA84A; }
+    .ss-seat.selected { background: #F84464 !important; border-color: #F84464 !important; color: #fff !important; box-shadow: 0 0 12px rgba(248,68,100,0.6); }
+    .ss-seat.booked   { background: rgba(139,20,20,0.3); border-color: #5A1010; color: rgba(255,255,255,0.3); cursor: not-allowed; }
+    .ss-seat.locked   { background: rgba(180,134,0,0.2); border-color: #B8860B; color: #B8860B; cursor: not-allowed; animation: locked-pulse 1.5s ease-in-out infinite; }
+    .ss-seat:hover:not(.booked):not(.locked) {
+      transform: scale(1.15);
+      box-shadow: 0 0 10px currentColor;
+      z-index: 2;
+    }
+    @keyframes locked-pulse {
+      0%,100% { box-shadow: none; }
+      50% { box-shadow: 0 0 8px rgba(184,134,11,0.5); }
+    }
 
-.btn-primary {
-  padding: 0.6rem 1rem;
-  cursor: pointer;
-  border-radius: 8px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  color: var(--text);
-  box-shadow:
-    0 0 8px var(--primary),
-    0 0 15px var(--secondary);
-  transition: background 0.3s ease, box-shadow 0.3s ease;
-}
+    /* Legend */
+    .ss-legend {
+      display: flex;
+      gap: 1.2rem;
+      flex-wrap: wrap;
+      margin-top: 1.8rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      justify-content: center;
+    }
+    .ss-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      color: #AAA9B2;
+    }
+    .ss-legend-dot {
+      width: 16px;
+      height: 14px;
+      border-radius: 3px;
+      border: 1.5px solid;
+    }
 
-.btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  box-shadow: none;
-}
+    /* RIGHT: 3D VIEW PANEL */
+    .ss-view-panel {
+      position: sticky;
+      top: 80px;
+      background: #14141F;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.08);
+      overflow: hidden;
+      height: fit-content;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+    .ss-view-header {
+      padding: 0.85rem 1.2rem 0.75rem;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ss-view-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .ss-view-badge {
+      font-size: 0.7rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid;
+      font-weight: 700;
+    }
 
-.btn-secondary {
-  background: var(--glass-bg);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: var(--text);
-  padding: 0.4rem 0.7rem;
-  border-radius: 8px;
-  cursor: pointer;
-  box-shadow:
-    0 0 6px var(--primary),
-    0 0 12px var(--secondary);
-  transition: background 0.3s ease, box-shadow 0.3s ease;
-}
+    /* 3D canvas container */
+    #theatre3dContainer {
+      width: 100%;
+      height: 240px;
+      background: #08080F;
+      position: relative;
+      cursor: grab;
+    }
+    #theatre3dContainer canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
 
-.btn-secondary:hover {
-  box-shadow:
-    0 0 10px var(--primary),
-    0 0 20px var(--secondary);
-}
+    /* Loading / placeholder overlay */
+    #viewerOverlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #08080F;
+      color: #AAA9B2;
+      gap: 0.6rem;
+      text-align: center;
+      padding: 1rem;
+      pointer-events: none;
+      transition: opacity 0.4s;
+    }
+    #viewerOverlay.hidden { opacity: 0; }
+    #viewerOverlay .ov-icon { font-size: 2.5rem; }
+    #viewerOverlay .ov-text { font-size: 0.82rem; line-height: 1.4; }
 
-.muted {
-  color: var(--muted);
-}
+    /* Loading spinner */
+    #viewerLoader {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8,8,15,0.75);
+      z-index: 2;
+    }
+    #viewerLoader.show { display: flex; }
+    .loader-ring {
+      width: 36px; height: 36px;
+      border: 3px solid rgba(248,68,100,0.2);
+      border-top-color: #F84464;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Floating 360/180 Viewer Section styling */
-#viewerSection {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  width: 380px;
-  height: 310px;
-  z-index: 1000;
-  background: rgba(15, 23, 42, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 16px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 20px rgba(96, 165, 250, 0.25);
-  display: none;
-  flex-direction: column;
-  overflow: hidden;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  transform: translateY(20px);
-  opacity: 0;
-}
+    .ss-view-info {
+      padding: 0.75rem 1.2rem;
+    }
+    .ss-view-seat-label {
+      font-size: 0.82rem;
+      color: #AAA9B2;
+      margin-bottom: 0.3rem;
+    }
+    .ss-view-seat-label strong { color: #fff; }
 
-#viewerSection.show {
-  display: flex;
-  transform: translateY(0);
-  opacity: 1;
-}
+    /* Drag hint bar */
+    .drag-hint {
+      text-align: center;
+      padding: 0.25rem;
+      font-size: 0.68rem;
+      color: rgba(255,255,255,0.28);
+      background: rgba(0,0,0,0.3);
+      transition: opacity 0.5s;
+      letter-spacing: 0.05em;
+    }
 
-#viewerSection.minimized {
-  height: 44px;
-  width: 220px;
-}
+    /* Category pricing table */
+    .ss-pricing {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 0.8rem 1.2rem;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .ss-price-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+    }
+    .ss-price-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 0.5rem;
+    }
+    .ss-price-amount { font-weight: 700; color: #fff; }
 
-.viewer-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.05);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-  user-select: none;
-}
+    /* BOTTOM BAR */
+    #seatBar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      z-index: 200;
+      background: #14141F;
+      border-top: 1px solid rgba(248,68,100,0.2);
+      padding: 0.85rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      transform: translateY(100%);
+      transition: transform 0.3s ease;
+    }
+    #seatBar.visible { transform: translateY(0); }
 
-.viewer-header h3 {
-  font-size: 0.85rem;
-  font-weight: 600;
-  margin: 0;
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+    .sbar-seats {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+    .sbar-chip {
+      padding: 0.3rem 0.7rem;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(248,68,100,0.15);
+      border: 1px solid rgba(248,68,100,0.3);
+      color: #F84464;
+      animation: chipPop 0.2s ease;
+    }
+    @keyframes chipPop {
+      from { transform: scale(0.8); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+    .sbar-total {
+      font-size: 0.82rem;
+      color: #AAA9B2;
+      white-space: nowrap;
+    }
+    .sbar-total strong { font-size: 1.2rem; color: #fff; display: block; }
+    .sbar-btn {
+      padding: 0.75rem 2rem;
+      border-radius: 10px;
+      background: #F84464;
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 800;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .sbar-btn:hover { background: #e02d4f; transform: scale(1.03); }
+    .sbar-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
-.viewer-controls {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.viewer-ctrl-btn {
-  background: transparent;
-  border: none;
-  color: var(--text);
-  cursor: pointer;
-  padding: 0 6px;
-  font-size: 1.1rem;
-  line-height: 1;
-  opacity: 0.6;
-  transition: opacity 0.2s, transform 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 20px;
-  width: 20px;
-  border-radius: 4px;
-}
-
-.viewer-ctrl-btn:hover {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.1);
-}
-</style>
+    /* Max seats warning */
+    .ss-max-warn {
+      text-align: center;
+      padding: 0.5rem;
+      font-size: 0.78rem;
+      color: #F84464;
+      display: none;
+    }
+    .ss-max-warn.show { display: block; animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  </style>
 </head>
+<body>
 
-<body class="neon-page">
-
-
-<header class="nav-header" style="justify-content:space-between;display:flex;align-items:center;padding:.7rem 1.4rem">
-  <a href="venues.html" class="logo-link" style="text-decoration:none"><h1 style="margin:0;font-size:1.2rem">🎟️ SpotOn</h1></a>
-  <div id="sessionTimer">⏱ <span id="timerDisplay">10:00</span></div>
-  <div style="display:flex;gap:.5rem">
-    <button id="backBtn" class="btn-secondary">← Back</button>
-    <button id="logoutBtn" class="btn-secondary">Logout</button>
-  </div>
-</header>
-
-<main class="container">
-  <h2 id="showTitle">Select Your Seats</h2>
-
-  <div id="legend" style="display:flex;gap:1rem;margin-bottom:1rem"></div>
-  <div id="seatContainer"></div>
-
-  <div style="margin-top:1rem;display:flex;gap:1rem;align-items:center">
-    <button id="summaryBtn" class="btn-primary" disabled>Proceed to Summary</button>
-    <p id="msg" class="muted"></p>
-  </div>
-</main>
-
-<script>
-/* ================= STRICT FLOW GUARDS ================= */
-const movie = localStorage.getItem("selectedMovie");
-const venueStr = localStorage.getItem("selectedVenue");
-const screen = localStorage.getItem("selectedScreen");
-const date = localStorage.getItem("selectedDate");
-const time = localStorage.getItem("selectedTime");
-
-if (!movie) location.href = "movies.html";
-else if (!venueStr || !screen || !date || !time) location.href = "venues.html";
-
-/* ================= CONFIG ================= */
-let seatConfig = {
-  rows:["A","B","C","D","E"],
-  seatsPerRow:8,
-  rowToCategory:{
-    A:"VIP", B:"VIP",
-    C:"Premium",
-    D:"Normal", E:"Normal"
-  },
-  prices:{
-    VIP:350,
-    Premium:220,
-    Normal:150
-  },
-  legendOrder:["VIP","Premium","Normal"],
-  maxSeats:6
-};
-
-/* ================= API ================= */
-function getApiBase(){
-  const o = window.location.origin;
-
-  if(o.includes("localhost") || o.includes("127.0.0.1")) {
-    return "http://localhost:5507/api";
-  }
-
-  // fallback (important fix)
-  return o + "/api";
-}
-const API_BASE = getApiBase();
-if (!API_BASE) {
-  console.warn("API_BASE not resolved, using same-origin /api");
-}
-if (typeof socket !== "undefined") {
-  socket.on("connect", () => {
-    console.log("Socket connected");
-  });
-}
-
-/* ================= AUTH ================= */
-const token = localStorage.getItem("token");
-if(!token) location.href="login.html";
-
-/* ================= STATE ================= */
-const venue = JSON.parse(venueStr || "null");
-
-if(!venue || !screen || !time) location.href="venues.html";
-
-const showId = `${movie} | ${venue.name} | ${screen} | ${date} | ${time}`;
-document.getElementById("showTitle").textContent =
-`${venue.name} • ${screen} • ${time} • ${date}`;
-
-let bookedSeats=[];
-let selectedSeats=[];
-
-/* ================= HELPERS ================= */
-function categoryColor(cat){
-  if(cat==="VIP") return "#f59e0b";
-  if(cat==="Premium") return "#7c3aed";
-  return "#6ea8fe";
-}
-
-function updateSummary(){
-  const total = selectedSeats.reduce((sum,s)=>{
-    const row = s.replace(/[0-9]/g,"");
-    const cat = seatConfig.rowToCategory[row];
-    return sum + (seatConfig.prices[cat] || 0);
-  },0);
-
-  document.getElementById("msg").textContent =
-    `${selectedSeats.length} seat(s) • ₹${total}`;
-
-  const btn = document.getElementById("summaryBtn");
-  btn.disabled = selectedSeats.length===0;
-  btn.style.opacity = btn.disabled ? 0.5 : 1;
-}
-
-/* ================= LEGEND ================= */
-function renderLegend(){
-  const l = document.getElementById("legend");
-  l.innerHTML="";
-  seatConfig.legendOrder.forEach(c=>{
-    if (seatConfig.prices[c] !== undefined) {
-      const d=document.createElement("div");
-      d.innerHTML=`<span style="display:inline-block;width:16px;height:16px;background:${categoryColor(c)};border-radius:4px"></span> ${c} ₹${seatConfig.prices[c]}`;
-      l.appendChild(d);
-    }
-  });
-}
-
-/* ================= LOAD SEATS ================= */
-async function loadSeats(){
-  const c = document.getElementById("seatContainer");
-  c.innerHTML="Loading seats...";
-  let data = {};
-  try {
-    const res = await fetch(`${API_BASE}/seats/${encodeURIComponent(showId)}`,{
-      headers:{ Authorization:`Bearer ${token}` }
-    });
-
-    if (!res.ok) {
-      throw new Error("API error");
-    }
-
-    data = await res.json();
-  } catch (err) {
-    console.error("Seat API failed:", err);
-    c.innerHTML = "⚠️ Failed to load seats. Check backend.";
-    return;
-  }
-
-  // Update dynamic config from backend
-  if (data.seatConfig) {
-    seatConfig = data.seatConfig;
-    renderLegend();
-  }
-
-  bookedSeats = [...(data.booked || []), ...(data.locked || [])];
-  c.innerHTML="";
-  console.log("BOOKED SEATS:", bookedSeats);
-
-  seatConfig.rows.forEach(r=>{
-    const row=document.createElement("div");
-    row.className="row";
-
-    for(let i=1;i<=seatConfig.seatsPerRow;i++){
-      const id=`${r}${i}`;
-      const s=document.createElement("div");
-      s.className="seat";
-      s.textContent=id;
-      s.style.border=`2px solid ${categoryColor(seatConfig.rowToCategory[r])}`;
-      s.setAttribute("aria-label",`Seat ${id}`);
-      s.setAttribute("role","button");
-
-      if(bookedSeats.includes(id)){
-        s.classList.add("booked");
-      }else{
-        s.onclick=()=>toggleSeat(s,id);
-      }
-      row.appendChild(s);
-    }
-    c.appendChild(row);
-  });
-}
-
-/* ================= SEAT TOGGLE ================= */
-function toggleSeat(div, seat) {
-  if (div.classList.contains("booked")) return;
-
-  const row = seat.replace(/[0-9]/g, "");
-  const category = seatConfig?.rowToCategory?.[row];
-
-  if (selectedSeats.includes(seat)) {
-    selectedSeats = selectedSeats.filter(s => s !== seat);
-    div.classList.remove("selected");
-
-    // Hide viewer if no seats left
-    if (selectedSeats.length === 0) {
-      const viewerSection = document.getElementById("viewerSection");
-      if (viewerSection) {
-        viewerSection.classList.remove("show");
-        setTimeout(() => {
-          if (selectedSeats.length === 0) viewerSection.style.display = "none";
-        }, 300);
-      }
-    } else {
-      // Re-trigger preview for the last selected seat
-      const lastSeat = selectedSeats[selectedSeats.length - 1];
-      const lastRow = lastSeat.replace(/[0-9]/g, "");
-      const lastCategory = seatConfig?.rowToCategory?.[lastRow];
-      const lastNum = parseInt(lastSeat.replace(/[a-zA-Z]/g, ""), 10);
-      if (typeof startViewer === "function" && lastCategory) {
-        startViewer(lastCategory, lastNum, lastSeat);
-      }
-    }
-  } else {
-    if (selectedSeats.length >= seatConfig.maxSeats) {
-      document.getElementById("msg").textContent = "Max 6 seats allowed";
-      return;
-    }
-
-    selectedSeats.push(seat);
-    div.classList.add("selected");
-
-    const seatNum = parseInt(seat.replace(/[a-zA-Z]/g, ""), 10);
-
-    // 🎥 Trigger 180° Panoramic Viewer
-    if (typeof startViewer === "function" && category) {
-      startViewer(category, seatNum, seat);
-    }
-  }
-
-  updateSummary();
-}
-
-/* ================= SOCKET — real-time seat states ================= */
-socket.on("bookingCreated", data => {
-  if (data.show !== showId) return;
-  document.querySelectorAll(".seat").forEach(s => {
-    if (s.textContent === data.seat) {
-      s.classList.add("booked");
-      s.classList.remove("selected", "seat-locked-other");
-      s.onclick = null;
-    }
-  });
-  selectedSeats = selectedSeats.filter(s => s !== data.seat);
-  updateSummary();
-  updatePriceBar();
-});
-
-socket.on("seatLocked", data => {
-  if (data.show !== showId) return;
-  document.querySelectorAll(".seat").forEach(s => {
-    if (s.textContent === data.seat && !s.classList.contains("selected") && !s.classList.contains("booked")) {
-      s.classList.add("seat-locked-other");
-      s.onclick = null;
-      if (typeof showToast === "function") showToast(`Seat ${data.seat} is being selected by someone else`, "warn", 3000);
-    }
-  });
-});
-
-socket.on("seatUnlocked", data => {
-  if (data.show !== showId) return;
-  document.querySelectorAll(".seat").forEach(s => {
-    if (s.textContent === data.seat && s.classList.contains("seat-locked-other")) {
-      s.classList.remove("seat-locked-other");
-      s.onclick = () => toggleSeat(s, data.seat);
-    }
-  });
-});
-
-/* ================= LIVE PRICE BAR ================= */
-// Inject price bar HTML
-(function(){
-  const bar = document.createElement("div");
-  bar.id = "priceSummaryBar";
-  bar.innerHTML = `
-    <div class="psb-breakdown" id="psbBreakdown"></div>
-    <div style="display:flex;align-items:center;gap:1rem;flex-shrink:0">
-      <div class="psb-total">Total: ₹<span id="psbTotal">0</span></div>
-      <button id="summaryBtn" class="btn-primary" disabled style="border-radius:12px;padding:.6rem 1.4rem">Proceed →</button>
+  <!-- HEADER -->
+  <header class="ss-header">
+    <div style="display:flex;align-items:center;gap:1.2rem">
+      <a href="main.html" class="ss-logo">Spot<span>On.</span></a>
+      <div class="ss-breadcrumb" id="breadcrumb">
+        <strong id="bc-movie">—</strong>
+        <span class="sep">›</span>
+        <span id="bc-venue">—</span>
+        <span class="sep">›</span>
+        <span id="bc-screen">—</span>
+        <span class="sep">›</span>
+        <span id="bc-date">—</span>
+        <span class="sep">›</span>
+        <span id="bc-time">—</span>
+      </div>
     </div>
-  `;
-  document.body.appendChild(bar);
+    <div class="ss-header-right">
+      <div id="sessionTimer">⏱ <span id="timerDisplay">05:00</span></div>
+      <a href="movies.html" style="color:#AAA9B2;font-size:1.3rem;text-decoration:none">✕</a>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <div class="ss-layout">
+
+    <!-- LEFT: SEAT MAP -->
+    <div class="ss-map-panel">
+      <!-- Screen visual -->
+      <div class="ss-screen-wrap">
+        <div class="ss-screen-arc"></div>
+        <div class="ss-screen"></div>
+        <div class="ss-screen-label">All eyes this way please!</div>
+      </div>
+
+      <!-- Seat rows rendered by JS -->
+      <div class="ss-rows" id="seatRows">
+        <div style="color:#AAA9B2;text-align:center;padding:2rem">Loading seats…</div>
+      </div>
+
+      <div class="ss-max-warn" id="maxWarn">⚠️ You can select a maximum of 6 seats</div>
+
+      <!-- Legend -->
+      <div class="ss-legend" id="seatLegend">
+        <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(212,175,55,0.2);border-color:#D4AF37"></div>VIP</div>
+        <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(139,92,246,0.2);border-color:#8B5CF6"></div>Premium</div>
+        <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(61,168,74,0.2);border-color:#3DA84A"></div>Normal</div>
+        <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(248,68,100,0.4);border-color:#F84464"></div>Selected</div>
+        <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(139,20,20,0.4);border-color:#5A1010"></div>Booked</div>
+        <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(180,134,0,0.3);border-color:#B8860B"></div>Locked</div>
+      </div>
+    </div>
+
+    <!-- RIGHT: 3D THEATRE VIEW PANEL -->
+    <div class="ss-view-panel">
+      <div class="ss-view-header">
+        <div class="ss-view-title">
+          🎭 Seat Preview
+          <span class="ss-view-badge" id="viewBadge" style="border-color:#AAA9B2;color:#AAA9B2">3D View</span>
+        </div>
+        <span style="font-size:0.72rem;color:#AAA9B2">Hover any seat</span>
+      </div>
+
+      <!-- Three.js canvas mount point -->
+      <div id="theatre3dContainer" style="position:relative;">
+        <!-- Placeholder shown before first seat hover -->
+        <div id="viewerOverlay">
+          <div class="ov-icon">🎬</div>
+          <div class="ov-text">Hover over any seat<br>to preview your view of the screen</div>
+        </div>
+        <!-- Loading spinner shown while Three.js inits -->
+        <div id="viewerLoader">
+          <div class="loader-ring"></div>
+        </div>
+      </div>
+
+      <!-- Drag hint -->
+      <div class="drag-hint" id="dragHint" style="opacity:0">← drag to look around →</div>
+
+      <div class="ss-view-info">
+        <div class="ss-view-seat-label" id="viewSeatLabel" style="display:none">
+          Viewing from <strong id="viewSeatId">—</strong> · <strong id="viewCatLabel">—</strong>
+        </div>
+      </div>
+
+      <!-- Pricing -->
+      <div class="ss-pricing" id="pricingPanel">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM BAR -->
+  <div id="seatBar">
+    <div class="sbar-seats" id="sbarSeats"></div>
+    <div class="sbar-total">
+      <span>Total</span>
+      <strong id="sbarTotal">₹0</strong>
+    </div>
+    <button class="sbar-btn" id="proceedBtn" disabled>Proceed →</button>
+  </div>
+
+<script type="module">
+/* ============================================================
+   SPOTON SEAT SELECTION — BMS STYLE + 3D THEATRE VIEWER
+   ============================================================ */
+import { Theatre3DViewer, CAT_COLOR, CAT_LABEL } from './js/theatre3d.js';
+
+/* --- Socket.IO --- */
+(function() {
+  const o = window.location.origin;
+  const base = o.includes('.devtunnels.ms') ? o : (o.includes('localhost') || o.includes('127.0.0.1')) ? 'http://localhost:5507' : o;
+  window._socket = io(base);
 })();
 
-function updatePriceBar() {
-  const bar     = document.getElementById("priceSummaryBar");
-  const breakdown = document.getElementById("psbBreakdown");
-  const totalEl   = document.getElementById("psbTotal");
-  const btn       = document.getElementById("summaryBtn");
+/* --- API base --- */
+function getApi() {
+  const o = window.location.origin;
+  if (o.includes('.devtunnels.ms')) return o + '/api';
+  if (o.includes('localhost') || o.includes('127.0.0.1')) return 'http://localhost:5507/api';
+  return o + '/api';
+}
+const API = getApi();
+const token = localStorage.getItem('token');
+if (!token) location.href = 'login.html';
 
-  if (selectedSeats.length === 0) {
-    bar.classList.remove("visible");
-    btn.disabled = true;
-    return;
-  }
-  bar.classList.add("visible");
+/* --- State --- */
+const movie  = localStorage.getItem('selectedMovie') || '';
+const venue  = JSON.parse(localStorage.getItem('selectedVenue') || '{}');
+const screen = localStorage.getItem('selectedScreen') || '';
+const date   = localStorage.getItem('selectedDate') || '';
+const time   = localStorage.getItem('selectedTime') || '';
 
-  // Tally by category
-  const tally = {};
-  let total = 0;
-  const FEE = 30;
-  selectedSeats.forEach(seat => {
-    const row = seat.replace(/[0-9]/g, "");
-    const cat = seatConfig.rowToCategory[row];
-    const price = seatConfig.prices[cat] || 0;
-    tally[cat] = (tally[cat] || 0) + 1;
-    total += price;
-  });
-  total += FEE * selectedSeats.length;
+if (!movie || !venue.name || !screen || !date || !time) location.href = 'venues.html';
 
-  breakdown.innerHTML = Object.entries(tally).map(([cat, qty]) =>
-    `<span class="psb-item"><strong>${qty}× ${cat}</strong> ₹${seatConfig.prices[cat] * qty}</span>`
-  ).join("") + `<span class="psb-item">+<strong>₹${FEE * selectedSeats.length}</strong> fee</span>`;
+const showId = `${movie} | ${venue.name} | ${screen} | ${date} | ${time}`;
 
-  // Animate total change
-  const prev = totalEl.textContent;
-  totalEl.textContent = total;
-  if (prev !== String(total)) {
-    totalEl.classList.remove("pop");
-    void totalEl.offsetWidth;
-    totalEl.classList.add("pop");
-  }
+let seatConfig    = {};
+let selectedSeats = []; // [{seat, category, price, rowIdx, colIdx}]
+let bookedSet     = new Set();
+let lockedSet     = new Set();
 
-  btn.disabled = false;
+/* --- Breadcrumb --- */
+document.getElementById('bc-movie').textContent  = movie;
+document.getElementById('bc-venue').textContent  = venue.name || '';
+document.getElementById('bc-screen').textContent = screen;
+document.getElementById('bc-date').textContent   = date;
+document.getElementById('bc-time').textContent   = time;
+
+/* ============================================================
+   3D THEATRE VIEWER SETUP
+   ============================================================ */
+let viewer = null;
+let viewerReady = false;
+
+/* Category label map (matches CAT_LABEL from theatre3d.js) */
+const catLabels = { VIP: '👑 VIP', Premium: '💎 Premium', Normal: '🎬 Normal' };
+
+function initViewer(totalRows, seatsPerRow) {
+  const loader  = document.getElementById('viewerLoader');
+  loader.classList.add('show');
+
+  /* Small delay to let the browser paint the spinner first */
+  setTimeout(() => {
+    try {
+      viewer = new Theatre3DViewer('theatre3dContainer', { totalRows, seatsPerRow });
+      viewerReady = true;
+    } catch (e) {
+      console.error('3D viewer init failed:', e);
+    }
+    loader.classList.remove('show');
+  }, 60);
 }
 
-/* ================= COUNTDOWN TIMER ================= */
-let timerInterval = null;
-let timerSeconds  = null;
+function showSeatView(seat, seatId) {
+  if (!viewerReady || !viewer) return;
 
-function startTimer() {
-  const timerEl  = document.getElementById("sessionTimer");
-  const displayEl = document.getElementById("timerDisplay");
-  if (timerInterval) return; // already running
+  const overlay  = document.getElementById('viewerOverlay');
+  const viewInfo = document.getElementById('viewSeatLabel');
+  const viewBadge= document.getElementById('viewBadge');
+  const dragHint = document.getElementById('dragHint');
 
-  const SESSION_KEY = "spoton_seat_session_end";
-  const stored = sessionStorage.getItem(SESSION_KEY);
-  const endTime = stored ? parseInt(stored, 10) : Date.now() + 10 * 60 * 1000;
-  sessionStorage.setItem(SESSION_KEY, endTime);
+  /* Hide placeholder overlay once first seat is previewed */
+  overlay.classList.add('hidden');
+  viewInfo.style.display = 'block';
 
-  timerEl.style.display = "flex";
+  const rows      = seatConfig.rows        || [];
+  const totalRows = rows.length            || 5;
+  const totalCols = seatConfig.seatsPerRow || 8;
+  const rowIdx    = rows.indexOf(seat.row);
+  const colIdx    = (parseInt(seat.num) - 1) || 0;
 
-  timerInterval = setInterval(() => {
-    const remaining = Math.max(0, Math.floor((endTime - Date.now()) / 1000));
-    const m = String(Math.floor(remaining / 60)).padStart(2, "0");
-    const s = String(remaining % 60).padStart(2, "0");
-    displayEl.textContent = `${m}:${s}`;
+  viewer.setSeat(rowIdx < 0 ? 0 : rowIdx, colIdx, totalRows, totalCols, seat.category);
 
-    if (remaining <= 120) timerEl.classList.add("urgent");
-    if (remaining === 120 && typeof showToast === "function") {
-      showToast("⚠️ 2 minutes left — complete your booking!", "warn", 5000);
+  /* Update info labels */
+  document.getElementById('viewSeatId').textContent   = seatId;
+  document.getElementById('viewCatLabel').textContent = catLabels[seat.category] || seat.category;
+
+  const color = '#' + (CAT_COLOR[seat.category] || CAT_COLOR.Normal).toString(16).padStart(6, '0');
+  viewBadge.textContent       = seat.category || '';
+  viewBadge.style.borderColor = color;
+  viewBadge.style.color       = color;
+
+  /* Show drag hint briefly */
+  dragHint.style.opacity = '1';
+  setTimeout(() => { dragHint.style.opacity = '0'; }, 2500);
+}
+
+/* ============================================================
+   SEAT MAP RENDERING
+   ============================================================ */
+async function loadSeats() {
+  try {
+    const encoded = encodeURIComponent(showId);
+    const res     = await fetch(`${API}/seats/${encoded}`);
+    const data    = await res.json();
+
+    bookedSet  = new Set(data.booked || []);
+    lockedSet  = new Set((data.locked || []).filter(s => !bookedSet.has(s)));
+    seatConfig = data.seatConfig || {};
+
+    renderSeats(data.seats || []);
+    renderPricing();
+
+    /* Init 3D viewer now that we know dimensions */
+    const rows   = seatConfig.rows        || [];
+    const perRow = seatConfig.seatsPerRow || 8;
+    initViewer(rows.length || 8, perRow);
+  } catch (err) {
+    document.getElementById('seatRows').innerHTML =
+      `<div style="color:#F84464;text-align:center;padding:2rem">Failed to load seats. Please try again.</div>`;
+    console.error('loadSeats error:', err);
+  }
+}
+
+function renderSeats(allSeats) {
+  const rows      = seatConfig.rows        || [];
+  const perRow    = seatConfig.seatsPerRow || 8;
+  const rowCat    = seatConfig.rowToCategory || {};
+  const prices    = seatConfig.prices       || {};
+  const container = document.getElementById('seatRows');
+  container.innerHTML = '';
+
+  const catColors = { VIP: '#D4AF37', Premium: '#8B5CF6', Normal: '#3DA84A' };
+
+  rows.forEach((row, rowIdx) => {
+    const category = rowCat[row] || 'Normal';
+    const cssClass = `available-${category.toLowerCase()}`;
+
+    /* Category separator label */
+    if (rowIdx === 0 || rowCat[rows[rowIdx]] !== rowCat[rows[rowIdx - 1]]) {
+      const sep = document.createElement('div');
+      sep.style.cssText = 'font-size:0.7rem;font-weight:700;color:#AAA9B2;letter-spacing:0.1em;text-transform:uppercase;margin:0.6rem 0 0.2rem;width:100%;text-align:center;';
+      const clr = catColors[category] || '#AAA9B2';
+      sep.innerHTML = `<span style="color:${clr}">${catLabels[category] || category}</span> · ₹${prices[category] || '—'}`;
+      container.appendChild(sep);
     }
 
-    if (remaining === 0) {
-      clearInterval(timerInterval);
-      sessionStorage.removeItem(SESSION_KEY);
-      if (typeof showToast === "function") showToast("Session expired. Please select seats again.", "error", 5000);
-      setTimeout(() => location.href = "venues.html", 2500);
+    const rowEl = document.createElement('div');
+    rowEl.className = 'ss-row';
+
+    /* Left row label */
+    const labelL = document.createElement('div');
+    labelL.className   = 'ss-row-label';
+    labelL.textContent = row;
+    rowEl.appendChild(labelL);
+
+    /* Seats wrapper */
+    const seatsWrap = document.createElement('div');
+    seatsWrap.className = 'ss-row-seats';
+
+    const half = Math.floor(perRow / 2);
+
+    for (let i = 1; i <= perRow; i++) {
+      /* Aisle gap in centre */
+      if (i === half + 1) {
+        const gap = document.createElement('div');
+        gap.className = 'ss-row-gap';
+        seatsWrap.appendChild(gap);
+      }
+
+      const seatId = `${row}${i}`;
+      const btn    = document.createElement('div');
+      btn.className      = 'ss-seat';
+      btn.dataset.seat   = seatId;
+      btn.dataset.row    = row;
+      btn.dataset.num    = i;
+      btn.dataset.rowIdx = rowIdx;
+      btn.dataset.colIdx = i - 1;
+      btn.dataset.category = category;
+      btn.dataset.price    = prices[category] || 0;
+      btn.title            = `${seatId} · ${category} · ₹${prices[category] || 0}`;
+
+      if (bookedSet.has(seatId)) {
+        btn.classList.add('booked');
+      } else if (lockedSet.has(seatId)) {
+        btn.classList.add('locked');
+      } else {
+        btn.classList.add(cssClass);
+
+        /* Hover → 3D preview */
+        btn.addEventListener('mouseenter', () => {
+          showSeatView({ row, num: i, category }, seatId);
+        });
+
+        /* Click → select / deselect */
+        btn.addEventListener('click', () => {
+          toggleSeat(btn, seatId, row, i, rowIdx, category, prices[category] || 0);
+        });
+      }
+
+      seatsWrap.appendChild(btn);
+    }
+
+    rowEl.appendChild(seatsWrap);
+
+    /* Right row label */
+    const labelR = document.createElement('div');
+    labelR.className   = 'ss-row-label';
+    labelR.textContent = row;
+    rowEl.appendChild(labelR);
+
+    container.appendChild(rowEl);
+  });
+}
+
+function renderPricing() {
+  const prices    = seatConfig.prices || {};
+  const catColors = { VIP: '#D4AF37', Premium: '#8B5CF6', Normal: '#3DA84A' };
+  const panel  = document.getElementById('pricingPanel');
+  panel.innerHTML = Object.entries(prices).map(([cat, price]) => `
+    <div class="ss-price-row">
+      <span><span class="ss-price-dot" style="background:${catColors[cat] || '#AAA9B2'}"></span>${catLabels[cat] || cat}</span>
+      <span class="ss-price-amount">₹${price}</span>
+    </div>
+  `).join('');
+}
+
+/* ============================================================
+   SEAT SELECTION LOGIC
+   ============================================================ */
+async function toggleSeat(btn, seatId, row, num, rowIdx, category, price) {
+  const alreadySelected = selectedSeats.find(s => s.seat === seatId);
+
+  if (alreadySelected) {
+    /* Deselect */
+    await unlockSeat(seatId);
+    selectedSeats = selectedSeats.filter(s => s.seat !== seatId);
+    btn.classList.remove('selected');
+    btn.classList.add(`available-${category.toLowerCase()}`);
+  } else {
+    if (selectedSeats.length >= (seatConfig.maxSeats || 6)) {
+      const warn = document.getElementById('maxWarn');
+      warn.classList.add('show');
+      setTimeout(() => warn.classList.remove('show'), 2500);
+      return;
+    }
+    /* Lock on server */
+    const ok = await lockSeat(seatId);
+    if (!ok) return;
+    selectedSeats.push({ seat: seatId, category, price, rowIdx, colIdx: num - 1 });
+    btn.classList.remove(`available-${category.toLowerCase()}`);
+    btn.classList.add('selected');
+  }
+
+  /* Update 3D view to show selected seat's perspective */
+  showSeatView({ row, num, category }, seatId);
+  updateBar();
+}
+
+async function lockSeat(seatId) {
+  try {
+    const res = await fetch(`${API}/seats/lock`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + token
+      },
+      body: JSON.stringify({ show: showId, seat: seatId })
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function unlockSeat(seatId) {
+  try {
+    await fetch(`${API}/seats/unlock`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + token
+      },
+      body: JSON.stringify({ show: showId, seat: seatId })
+    });
+  } catch {
+    /* swallow */
+  }
+}
+
+/* ============================================================
+   BOTTOM BAR
+   ============================================================ */
+function updateBar() {
+  const bar   = document.getElementById('seatBar');
+  const chips = document.getElementById('sbarSeats');
+  const total = document.getElementById('sbarTotal');
+  const btn   = document.getElementById('proceedBtn');
+
+  const sum = selectedSeats.reduce((acc, s) => acc + Number(s.price), 0);
+
+  chips.innerHTML = selectedSeats.map(s =>
+    `<span class="sbar-chip">${s.seat}</span>`
+  ).join('');
+
+  total.textContent = `₹${sum}`;
+  btn.disabled      = selectedSeats.length === 0;
+
+  if (selectedSeats.length > 0) {
+    bar.classList.add('visible');
+  } else {
+    bar.classList.remove('visible');
+  }
+}
+
+/* Proceed → snacks */
+document.getElementById('proceedBtn').addEventListener('click', () => {
+  localStorage.setItem('selectedSeats', JSON.stringify(
+    selectedSeats.map(s => ({ seat: s.seat, category: s.category, price: s.price }))
+  ));
+  location.href = 'snacks.html';
+});
+
+/* ============================================================
+   SOCKET.IO REAL-TIME
+   ============================================================ */
+window._socket.on('seatLocked', ({ show, seat }) => {
+  if (show !== showId) return;
+  if (selectedSeats.find(s => s.seat === seat)) return;
+  lockedSet.add(seat);
+  const btn = document.querySelector(`[data-seat="${seat}"]`);
+  if (btn && !btn.classList.contains('booked') && !btn.classList.contains('selected')) {
+    const cat = btn.dataset.category;
+    btn.classList.remove(`available-${cat.toLowerCase()}`);
+    btn.classList.add('locked');
+  }
+});
+
+window._socket.on('seatUnlocked', ({ show, seat }) => {
+  if (show !== showId) return;
+  lockedSet.delete(seat);
+  const btn = document.querySelector(`[data-seat="${seat}"]`);
+  if (btn && btn.classList.contains('locked')) {
+    const cat = btn.dataset.category;
+    btn.classList.remove('locked');
+    btn.classList.add(`available-${cat.toLowerCase()}`);
+  }
+});
+
+window._socket.on('bookingCreated', ({ show, seat }) => {
+  if (show !== showId) return;
+  bookedSet.add(seat);
+  const btn = document.querySelector(`[data-seat="${seat}"]`);
+  if (btn) {
+    btn.className = 'ss-seat booked';
+  }
+});
+
+/* ============================================================
+   SESSION TIMER (5 minutes)
+   ============================================================ */
+let timerSeconds = 5 * 60;
+const timerEl    = document.getElementById('sessionTimer');
+const timerDisp  = document.getElementById('timerDisplay');
+
+function startTimer() {
+  timerEl.style.display = 'flex';
+  const iv = setInterval(() => {
+    timerSeconds--;
+    const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+    const s = String(timerSeconds % 60).padStart(2, '0');
+    timerDisp.textContent = `${m}:${s}`;
+    if (timerSeconds <= 60) timerEl.classList.add('urgent');
+    if (timerSeconds <= 0) {
+      clearInterval(iv);
+      alert('⏰ Session expired. Your locked seats have been released.');
+      location.href = 'seatselection.html';
     }
   }, 1000);
 }
 
-/* Patch toggleSeat to also update price bar and start timer */
-const _origToggle = toggleSeat;
-window.toggleSeat = function(div, seat) {
-  _origToggle(div, seat);
-  updatePriceBar();
-  if (selectedSeats.length === 1) startTimer();
-};
+/* ============================================================
+   INIT
+   ============================================================ */
+loadSeats().then(() => { startTimer(); });
 
-/* ================= SUMMARY / SNACKS NAV ================= */
-document.addEventListener("click", e => {
-  if (!e.target.closest("#summaryBtn")) return;
-  const payload = { show: showId, seats: selectedSeats };
-  const priced  = selectedSeats.map(s => {
-    const r = s.replace(/[0-9]/g, "");
-    return { seat: s, category: seatConfig.rowToCategory[r], price: seatConfig.prices[seatConfig.rowToCategory[r]] };
-  });
-  localStorage.setItem("checkoutPayload",  JSON.stringify(payload));
-  localStorage.setItem("selectedSeats",    JSON.stringify(priced));
-  localStorage.setItem("selectedDate",     date);
-  location.href = "snacks.html";
+/* Cleanup on tab/window close */
+window.addEventListener('beforeunload', () => {
+  selectedSeats.forEach(s => unlockSeat(s.seat));
+  if (viewer) viewer.destroy();
 });
-
-/* ================= NAV ================= */
-document.getElementById("backBtn").onclick = () => location.href = "venues.html";
-document.getElementById("logoutBtn").onclick = () => { localStorage.clear(); location.href = "login.html"; };
-
-/* ================= INIT ================= */
-renderLegend();
-loadSeats();
-updatePriceBar();
 </script>
 
-<!-- ✅ 180° Screen Preview — Floating Panoramic Viewer in right corner -->
-<section id="viewerSection">
-  <div class="viewer-header">
-    <h3 id="viewerTitle">🎥 180° Seat View</h3>
-    <div class="viewer-controls">
-      <button id="minimizeViewerBtn" class="viewer-ctrl-btn" title="Minimize">—</button>
-      <button id="closeViewerBtn" class="viewer-ctrl-btn" title="Close">×</button>
-    </div>
-  </div>
-
-  <div id="viewer" style="
-    flex: 1;
-    width: 100%;
-    overflow: hidden;
-    background: #000;
-    touch-action: none;
-    cursor: grab;
-    position: relative;
-  ">
-    <img id="viewerImg"
-         src=""
-         alt="360 seat view"
-         draggable="false"
-         style="
-           position: absolute;
-           height: 100%;
-           width: auto;
-           min-width: 200%;
-           object-fit: cover;
-           left: 0;
-           top: 0;
-           transition: none;
-           user-select: none;
-           pointer-events: none;
-         " />
-
-    <!-- Category badge -->
-    <div id="viewerBadge" style="
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.7rem;
-      font-weight: 600;
-      backdrop-filter: blur(10px);
-      background: rgba(0,0,0,0.6);
-      border: 1px solid rgba(255,255,255,0.15);
-      z-index: 10;
-    "></div>
-
-    <!-- Drag hint -->
-    <div id="dragHint" style="
-      position: absolute;
-      bottom: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 4px 12px;
-      border-radius: 999px;
-      font-size: 0.65rem;
-      backdrop-filter: blur(10px);
-      background: rgba(0,0,0,0.7);
-      border: 1px solid rgba(255,255,255,0.1);
-      color: rgba(255,255,255,0.7);
-      z-index: 10;
-      transition: opacity 0.5s ease;
-      white-space: nowrap;
-    ">← Drag to look around →</div>
-  </div>
-  <div id="viewerLabel" class="muted" style="padding: 6px 12px; font-size: 0.75rem; border-top: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.2);">
-    Select a seat to preview its view
-  </div>
-</section>
-
-<script>
-/* ================= UPGRADED 180° PANORAMIC VIEWER ================= */
-(function() {
-  const viewerSection = document.getElementById("viewerSection");
-  const viewerImg = document.getElementById("viewerImg");
-  const viewer = document.getElementById("viewer");
-  const viewerBadge = document.getElementById("viewerBadge");
-  const viewerLabel = document.getElementById("viewerLabel");
-  const dragHint = document.getElementById("dragHint");
-  const minimizeBtn = document.getElementById("minimizeViewerBtn");
-  const closeBtn = document.getElementById("closeViewerBtn");
-
-  if (!viewerSection || !viewerImg || !viewer) return;
-
-  let isDragging = false;
-  let startX = 0;
-  let currentX = 0;
-  let imgWidth = 0;
-  let containerWidth = 0;
-  let activeCategory = null;
-
-  const categoryLabels = {
-    VIP: { text: "👑 VIP — Front Row", color: "#f59e0b" },
-    Premium: { text: "💎 Premium — Center", color: "#7c3aed" },
-    Normal: { text: "🎬 Normal — Back Row", color: "#6ea8fe" }
-  };
-
-  function clamp(val, min, max) {
-    return Math.max(min, Math.min(max, val));
-  }
-
-  function updatePosition() {
-    const maxScroll = Math.max(0, imgWidth - containerWidth);
-    currentX = clamp(currentX, -maxScroll, 0);
-    viewerImg.style.left = currentX + "px";
-  }
-
-  window.startViewer = function(category, seatNum, seatId) {
-    activeCategory = category;
-    currentX = 0;
-
-    // Load the panoramic image
-    viewerImg.src = `assets/views/${category}/001.jpg`;
-
-    // Update badge
-    const cat = categoryLabels[category] || categoryLabels.Normal;
-    viewerBadge.textContent = `${seatId ? 'Seat ' + seatId + ' • ' : ''}${cat.text}`;
-    viewerBadge.style.borderColor = cat.color;
-    viewerBadge.style.color = cat.color;
-
-    // Update label
-    viewerLabel.textContent = `Viewing perspective from ${category} seat ${seatId || ''}`;
-
-    // Show viewer
-    viewerSection.style.display = "flex";
-    setTimeout(() => {
-      viewerSection.classList.add("show");
-    }, 10);
-
-    // Reset drag hint
-    if (dragHint) {
-      dragHint.style.opacity = "1";
-      setTimeout(() => { dragHint.style.opacity = "0"; }, 3000);
-    }
-
-    // Wait for image to load to get dimensions
-    viewerImg.onload = () => {
-      // Calculate scaled image width based on container height
-      const height = viewer.offsetHeight || 230;
-      imgWidth = viewerImg.naturalWidth * (height / viewerImg.naturalHeight);
-      viewerImg.style.width = imgWidth + "px";
-      containerWidth = viewer.offsetWidth;
-
-      const maxScroll = Math.max(0, imgWidth - containerWidth);
-      if (seatNum && seatConfig.seatsPerRow > 1) {
-        // Find position of the seat in the row
-        const ratio = (seatNum - 1) / (seatConfig.seatsPerRow - 1);
-        
-        // Pan the image dynamically based on seat ratio:
-        // Far left seats (ratio = 0) pan to show the screen on the right.
-        // Far right seats (ratio = 1) pan to show the screen on the left.
-        // Center seats (ratio = 0.5) look straight ahead (center of the image).
-        const factor = 0.25 + 0.5 * ratio;
-        currentX = -maxScroll * factor;
-      } else {
-        // Start centered
-        currentX = -maxScroll / 2;
-      }
-      updatePosition();
-    };
-  };
-
-  /* Minimize toggle */
-  minimizeBtn.onclick = () => {
-    viewerSection.classList.toggle("minimized");
-    if (viewerSection.classList.contains("minimized")) {
-      minimizeBtn.textContent = "+";
-      minimizeBtn.title = "Maximize";
-    } else {
-      minimizeBtn.textContent = "—";
-      minimizeBtn.title = "Minimize";
-      // Refit image sizes on restore
-      if (viewerImg.src) {
-        const height = viewer.offsetHeight || 230;
-        imgWidth = viewerImg.naturalWidth * (height / viewerImg.naturalHeight);
-        viewerImg.style.width = imgWidth + "px";
-        containerWidth = viewer.offsetWidth;
-        updatePosition();
-      }
-    }
-  };
-
-  /* Close handler */
-  closeBtn.onclick = () => {
-    viewerSection.classList.remove("show");
-    setTimeout(() => {
-      viewerSection.style.display = "none";
-    }, 300);
-  };
-
-  /* Desktop drag */
-  viewer.addEventListener("mousedown", (e) => {
-    isDragging = true;
-    startX = e.clientX;
-    viewer.style.cursor = "grabbing";
-    e.preventDefault();
-  });
-
-  document.addEventListener("mouseup", () => {
-    isDragging = false;
-    viewer.style.cursor = "grab";
-  });
-
-  viewer.addEventListener("mouseleave", () => {
-    isDragging = false;
-    viewer.style.cursor = "grab";
-  });
-
-  document.addEventListener("mousemove", (e) => {
-    if (!isDragging) return;
-    const delta = e.clientX - startX;
-    currentX += delta;
-    startX = e.clientX;
-    updatePosition();
-  });
-
-  /* Touch support */
-  viewer.addEventListener("touchstart", (e) => {
-    isDragging = true;
-    startX = e.touches[0].clientX;
-  });
-
-  viewer.addEventListener("touchend", () => {
-    isDragging = false;
-  });
-
-  viewer.addEventListener("touchmove", (e) => {
-    if (!isDragging) return;
-    const delta = e.touches[0].clientX - startX;
-    currentX += delta;
-    startX = e.touches[0].clientX;
-    updatePosition();
-    e.preventDefault();
-  }, { passive: false });
-})();
-</script>
 </body>
 </html>

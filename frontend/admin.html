@@ -34,7 +34,7 @@
       border-bottom: 1px solid var(--glass-border);
       margin-bottom: 1rem;
     }
-    .adm-logo span { color: #f87171; }
+    .adm-logo span { color: #F84464; }
 
     .adm-nav-item {
       display: flex; align-items: center; gap: .7rem;
@@ -44,7 +44,7 @@
       transition: all .2s;
     }
     .adm-nav-item:hover { color: var(--text); background: var(--glass-bg); }
-    .adm-nav-item.active { color: #93c5fd; border-left-color: #60a5fa; background: rgba(96,165,250,.08); }
+    .adm-nav-item.active { color: #F84464; border-left-color: #F84464; background: rgba(248,68,100,.1); }
 
     /* ── MAIN ─────────────────────────────────────── */
     .adm-main { flex: 1; padding: 2rem; overflow-y: auto; }
@@ -65,7 +65,7 @@
     .kpi-label { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     .kpi-val   { font-size: 2rem; font-weight: 800; margin-top: .2rem; }
     .kpi-val.green  { color: #34d399; }
-    .kpi-val.blue   { color: #93c5fd; }
+    .kpi-val.blue   { color: #F84464; }
     .kpi-val.amber  { color: #fbbf24; }
     .kpi-val.purple { color: #c084fc; }
 
@@ -81,7 +81,7 @@
       background: none; transition: all .2s;
     }
     .adm-tab.active {
-      color: #93c5fd; border-color: var(--glass-border);
+      color: #F84464; border-color: var(--glass-border); border-bottom: 2px solid #F84464;
       background: var(--glass-bg);
     }
 
@@ -111,11 +111,11 @@
     }
     .badge.paid   { background: rgba(52,211,153,.15); border: 1px solid rgba(52,211,153,.35); color: #34d399; }
     .badge.pending{ background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.35); color: #fbbf24; }
-    .badge.used   { background: rgba(96,165,250,.15);  border: 1px solid rgba(96,165,250,.35);  color: #93c5fd; }
+    .badge.used   { background: rgba(255,107,136,.15);  border: 1px solid rgba(255,107,136,.35);  color: #FF6B88; }
     .badge.cancelled { background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.35); color: #f87171; }
     .badge.admin  { background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.35); color: #f87171; }
     .badge.staff  { background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.35); color: #fbbf24; }
-    .badge.user   { background: rgba(96,165,250,.15);  border: 1px solid rgba(96,165,250,.35);  color: #93c5fd; }
+    .badge.user   { background: rgba(255,255,255,.08);  border: 1px solid rgba(255,255,255,.2);  color: #fff; }
 
     .btn-sm {
       padding: .3rem .7rem; border-radius: 8px; font-size: .75rem; font-weight: 600;
@@ -145,7 +145,7 @@
 <div id="accessDenied">
   <h2>⛔ Access Denied</h2>
   <p style="color:var(--muted)">This page is restricted to administrators only.</p>
-  <a href="movies.html" style="color:#93c5fd">← Back to Movies</a>
+  <a href="movies.html" style="color:#F84464;text-decoration:none;font-weight:600">← Back to Movies</a>
 </div>
 
 <div class="adm-wrap" id="adminWrap" style="display:none">
@@ -341,7 +341,7 @@ async function loadPanel(id) {
             <td style="color:var(--muted);font-size:.85rem">${u.email}</td>
             <td><span class="badge ${u.role}">${u.role}</span></td>
             <td>
-              ${u.role !== "admin" ? `<button class="btn-sm" style="background:rgba(192,132,252,.15);color:#d8b4fe;border:1px solid rgba(192,132,252,.3)" onclick="promoteUser('${u.email}', 'staff', this)">→ Staff</button>` : "—"}
+              ${u.role !== "admin" ? `<button class="btn-sm" style="background:rgba(248,68,100,.15);color:#F84464;border:1px solid rgba(248,68,100,.3)" onclick="promoteUser('${u.email}', 'staff', this)">→ Staff</button>` : "—"}
             </td>
           </tr>`).join("")
       : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">No users</td></tr>`;

@@ -13,8 +13,8 @@
       content: "";
       position: fixed; inset: 0;
       background:
-        radial-gradient(circle at 15% 25%, rgba(96,165,250,.15), transparent 50%),
-        radial-gradient(circle at 85% 75%, rgba(192,132,252,.15), transparent 50%);
+        radial-gradient(circle at 15% 25%, rgba(248,68,100,.10), transparent 50%),
+        radial-gradient(circle at 85% 75%, rgba(255,107,136,.08), transparent 50%);
       pointer-events: none; z-index: -1;
     }
 
@@ -36,15 +36,15 @@
       padding: 0.2rem 0.6rem;
       border-radius: 999px;
       font-size: 0.7rem; font-weight: 600;
-      background: rgba(96,165,250,.18);
-      border: 1px solid rgba(96,165,250,.35);
-      color: #93c5fd;
+      background: rgba(248,68,100,.15);
+      border: 1px solid rgba(248,68,100,.3);
+      color: #F84464;
     }
 
     /* ── DATE STRIP ───────────────────────────────────────── */
     .date-strip-wrapper {
       position: sticky; top: 0; z-index: 30;
-      background: rgba(10,14,24,.92);
+      background: #14141F;
       backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--glass-border);
       padding: 0.6rem 1.2rem;
@@ -72,16 +72,16 @@
     .date-chip .dc-mon  { font-size: 0.65rem; color: var(--muted); }
 
     .date-chip:hover {
-      border-color: rgba(96,165,250,.5);
+      border-color: rgba(248,68,100,.5);
       transform: translateY(-2px);
-      box-shadow: 0 0 14px rgba(96,165,250,.3);
+      box-shadow: 0 0 14px rgba(248,68,100,.3);
     }
     .date-chip.active {
-      background: linear-gradient(135deg, rgba(96,165,250,.22), rgba(192,132,252,.18));
-      border-color: #60a5fa;
-      box-shadow: 0 0 20px rgba(96,165,250,.4), 0 0 50px rgba(192,132,252,.25);
+      background: rgba(248,68,100,.15);
+      border-color: #F84464;
+      box-shadow: 0 0 20px rgba(248,68,100,.4);
     }
-    .date-chip.active .dc-num { color: #93c5fd; }
+    .date-chip.active .dc-num { color: #F84464; }
 
     /* ── MAIN CONTENT LAYOUT ──────────────────────────────── */
     .shows-wrapper {
@@ -107,7 +107,7 @@
       transition: box-shadow 0.3s;
     }
     .screen-card:hover {
-      box-shadow: 0 0 30px rgba(96,165,250,.2), var(--shadow);
+      box-shadow: 0 0 30px rgba(248,68,100,.25), var(--shadow);
     }
 
     .screen-head {
@@ -123,9 +123,9 @@
     .tag-pill {
       padding: 0.18rem 0.5rem; border-radius: 999px;
       font-size: 0.65rem; font-weight: 600; letter-spacing: .02em;
-      background: rgba(192,132,252,.12);
-      border: 1px solid rgba(192,132,252,.3);
-      color: #d8b4fe;
+      background: rgba(255,107,136,.12);
+      border: 1px solid rgba(255,107,136,.3);
+      color: #FF6B88;
     }
 
     /* ── TIME SLOTS ───────────────────────────────────────── */
@@ -155,20 +155,20 @@
     .time-slot::before {
       content: "";
       position: absolute; inset: 0;
-      background: linear-gradient(135deg, rgba(96,165,250,.15), rgba(192,132,252,.1));
+      background: linear-gradient(135deg, rgba(248,68,100,.15), rgba(255,107,136,.1));
       opacity: 0; transition: opacity 0.2s;
     }
     .time-slot:hover::before { opacity: 1; }
     .time-slot:hover {
-      border-color: rgba(96,165,250,.55);
+      border-color: rgba(248,68,100,.55);
       transform: translateY(-3px);
-      box-shadow: 0 0 18px rgba(96,165,250,.35), 0 0 40px rgba(192,132,252,.2);
+      box-shadow: 0 0 18px rgba(248,68,100,.35);
     }
     .time-slot.active {
-      border-color: #60a5fa;
-      background: rgba(96,165,250,.18);
-      box-shadow: 0 0 22px rgba(96,165,250,.5);
-      color: #93c5fd;
+      border-color: #F84464;
+      background: rgba(248,68,100,.18);
+      box-shadow: 0 0 22px rgba(248,68,100,.5);
+      color: #F84464;
     }
 
     /* placeholder when no date picked */
@@ -182,7 +182,7 @@
     #proceedBar {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
       display: none;
-      background: rgba(10,14,24,.96);
+      background: rgba(20,20,31,.96);
       backdrop-filter: blur(18px);
       border-top: 1px solid var(--glass-border);
       padding: 0.9rem 1.5rem;
@@ -201,15 +201,15 @@
       padding: 0.7rem 1.8rem;
       border-radius: 12px;
       border: none;
-      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      background: linear-gradient(135deg, #F84464, #e02d4f);
       color: #fff; font-size: 0.95rem; font-weight: 700;
       cursor: pointer;
-      box-shadow: 0 0 20px rgba(96,165,250,.4);
+      box-shadow: 0 0 20px rgba(248,68,100,.4);
       transition: transform 0.15s, box-shadow 0.2s;
     }
     #proceedBar .btn-proceed:hover {
       transform: scale(1.04);
-      box-shadow: 0 0 30px rgba(96,165,250,.6), 0 0 60px rgba(167,139,250,.4);
+      box-shadow: 0 0 30px rgba(248,68,100,.6);
     }
 
     /* spacing for fixed bottom bar */
