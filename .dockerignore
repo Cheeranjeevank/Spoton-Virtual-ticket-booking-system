@@ -1,0 +1,17 @@
+.git
+.github
+.vscode
+.DS_Store
+**/.DS_Store
+node_modules
+**/node_modules
+.env
+**/.env
+spoton.env
+vendor
+composer
+composer.json
+composer.lock
+index.php
+flutter_application_1
+*.log

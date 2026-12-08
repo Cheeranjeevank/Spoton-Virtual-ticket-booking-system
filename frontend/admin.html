@@ -123,6 +123,22 @@
     }
     .btn-danger { background: rgba(239,68,68,.2); color: #f87171; border: 1px solid rgba(239,68,68,.3); }
     .btn-danger:hover { background: rgba(239,68,68,.35); }
+    .adm-card-form {
+      background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 14px;
+      padding: 1rem 1.2rem; margin-bottom: 1.2rem;
+      display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end;
+    }
+    .adm-field { display: flex; flex-direction: column; gap: .25rem; min-width: 150px; flex: 1; }
+    .adm-field label { font-size: .7rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .adm-field input, .adm-field select {
+      padding: .48rem .7rem; border-radius: 8px; border: 1px solid var(--glass-border);
+      background: rgba(255,255,255,.06); color: var(--text); font-size: .82rem;
+    }
+    .adm-primary-btn {
+      padding: .55rem 1rem; border-radius: 10px; border: none;
+      background: linear-gradient(135deg, #F84464, #e02d4f); color: #fff;
+      font-weight: 700; font-size: .82rem; cursor: pointer;
+    }
 
     /* ── PANEL SECTIONS ───────────────────────────── */
     .adm-panel { display: none; }
@@ -164,6 +180,12 @@
     </div>
     <div class="adm-nav-item" data-panel="theatres" onclick="switchPanel('theatres', this)">
       🏛️ Theatres
+    </div>
+    <div class="adm-nav-item" data-panel="shows" onclick="switchPanel('shows', this)">
+      🎬 Movies & Shows
+    </div>
+    <div class="adm-nav-item" data-panel="kitchen" onclick="switchPanel('kitchen', this)">
+      🍿 Kitchen Orders
     </div>
     <div style="flex:1"></div>
     <div class="adm-nav-item" onclick="location.href='movies.html'">← Back to App</div>
@@ -227,13 +249,72 @@
     <!-- THEATRES -->
     <div class="adm-panel" id="panel-theatres">
       <div class="adm-header">
-        <h2>Theatres & Screens</h2>
-        <p>View all registered venues</p>
+        <h2>Theatres & Real Venue Sync</h2>
+        <p>Sync physical cinemas from OpenStreetMap by city or add partner theatres & screens</p>
+      </div>
+      <div class="adm-card-form">
+        <div class="adm-field">
+          <label for="discoverCityInput">Discover Real Cinemas by City (OSM)</label>
+          <input type="text" id="discoverCityInput" placeholder="e.g. Coimbatore, Chennai, Bengaluru" value="Coimbatore"/>
+        </div>
+        <button type="button" class="adm-primary-btn" onclick="discoverRealTheatres(this)">📡 Sync Real Theatres</button>
+      </div>
+      <form class="adm-card-form" onsubmit="createPartnerTheatre(event)">
+        <div class="adm-field"><label>Venue Name</label><input id="newVenueName" required placeholder="e.g. Broadway Cinemas"/></div>
+        <div class="adm-field"><label>City / Area</label><input id="newVenueLoc" required placeholder="e.g. Coimbatore"/></div>
+        <div class="adm-field"><label>Screen Name</label><input id="newVenueScreen" placeholder="Screen 1 - Dolby Atmos"/></div>
+        <div class="adm-field"><label>Timings (comma sep)</label><input id="newVenueTimings" value="10:30 AM, 02:15 PM, 06:30 PM, 09:45 PM"/></div>
+        <button type="submit" class="adm-primary-btn">+ Add Partner Theatre</button>
+      </form>
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead><tr><th>Theatre</th><th>Location</th><th>Source</th><th>Screens</th></tr></thead>
+          <tbody id="theatresTable"><tr><td colspan="4" style="text-align:center;color:var(--muted)">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MOVIES & SHOWS -->
+    <div class="adm-panel" id="panel-shows">
+      <div class="adm-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:.8rem">
+        <div>
+          <h2>Movies & Live Showtimes</h2>
+          <p>Sync Now Playing movies via TMDB API or schedule movie-specific show timings per date</p>
+        </div>
+        <button type="button" class="adm-primary-btn" onclick="syncTmdbMovies(this)">🔄 Sync TMDB Now Playing</button>
+      </div>
+      <form class="adm-card-form" onsubmit="addMovieCatalog(event)">
+        <div class="adm-field"><label>Movie Title</label><input id="mTitle" required placeholder="e.g. Kalki 2898 AD"/></div>
+        <div class="adm-field"><label>Genres</label><input id="mGenres" value="Action, Sci-Fi"/></div>
+        <div class="adm-field"><label>Duration</label><input id="mDuration" value="2h 45m"/></div>
+        <div class="adm-field"><label>Rating</label><input id="mRating" value="8.5"/></div>
+        <button type="submit" class="adm-primary-btn">+ Add Movie</button>
+      </form>
+      <form class="adm-card-form" onsubmit="scheduleMovieShow(event)">
+        <div class="adm-field"><label>Theatre</label><select id="sTheatreSel" required></select></div>
+        <div class="adm-field"><label>Movie</label><select id="sMovieSel" required></select></div>
+        <div class="adm-field"><label>Date</label><input type="date" id="sShowDate" required/></div>
+        <div class="adm-field"><label>Timings</label><input id="sTimings" value="10:30 AM, 02:15 PM, 06:30 PM, 09:45 PM" required/></div>
+        <button type="submit" class="adm-primary-btn">📅 Publish Show</button>
+      </form>
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead><tr><th>Title</th><th>Genres</th><th>Rating</th><th>Duration</th><th>Source</th></tr></thead>
+          <tbody id="moviesAdminTable"><tr><td colspan="5" style="text-align:center;color:var(--muted)">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- KITCHEN ORDERS -->
+    <div class="adm-panel" id="panel-kitchen">
+      <div class="adm-header">
+        <h2>Live Concession & Kitchen Queue</h2>
+        <p>Pre-ordered snacks triggered on QR entry scan</p>
       </div>
       <div class="adm-table-wrap">
         <table class="adm-table">
-          <thead><tr><th>Theatre</th><th>Location</th><th>Screens</th></tr></thead>
-          <tbody id="theatresTable"><tr><td colspan="3" style="text-align:center;color:var(--muted)">Loading…</td></tr></tbody>
+          <thead><tr><th>Show</th><th>Items</th><th>Total</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="kitchenTable"><tr><td colspan="5" style="text-align:center;color:var(--muted)">Loading…</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -251,21 +332,31 @@ function getApiBase() {
 const API_BASE = getApiBase();
 const token = localStorage.getItem("token");
 
-/* ── AUTH CHECK (admin only) ─────────────────────────────── */
-let userRole = null;
-try {
-  const payload = JSON.parse(atob(token.split(".")[1]));
-  userRole = payload.role;
-} catch {}
+/* ── AUTH CHECK (admin/staff + expiry check) ─────────────── */
+function isAdminTokValid(tok) {
+  try {
+    const p = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    if (typeof p.exp === "number" && p.exp * 1000 <= Date.now()) return false;
+    return p;
+  } catch { return null; }
+}
+const payload = token ? isAdminTokValid(token) : null;
+const userRole = payload?.role || null;
 
-if (!token || !["admin","staff"].includes(userRole)) {
+if (!token || !payload) {
+  localStorage.removeItem("token");
+  location.replace("login.html?next=admin.html");
+} else if (!["admin","staff"].includes(userRole)) {
   document.getElementById("accessDenied").style.display = "block";
 } else {
   document.getElementById("adminWrap").style.display = "flex";
   initAdmin();
 }
 
-function logout() { localStorage.clear(); location.href = "login.html"; }
+function logout() {
+  if (window.logout) window.logout();
+  else { localStorage.removeItem("token"); location.replace("login.html?switch=1"); }
+}
 
 /* ── PANEL SWITCH ────────────────────────────────────────── */
 function switchPanel(id, el) {
@@ -279,6 +370,11 @@ function switchPanel(id, el) {
 /* ── DATA LOADING ────────────────────────────────────────── */
 async function apiFetch(path) {
   const res = await fetch(API_BASE + path, { headers: { Authorization: `Bearer ${token}` } });
+  if (res.status === 401) {
+    localStorage.removeItem("token");
+    location.replace("login.html?next=admin.html");
+    throw new Error("Unauthorized");
+  }
   return res.json();
 }
 
@@ -348,17 +444,71 @@ async function loadPanel(id) {
   }
 
   if (id === "theatres") {
-    const theatres = await apiFetch("/theatres");
+    const theatres = await apiFetch("/theatres?fallbackAll=0");
     const tArr = Array.isArray(theatres) ? theatres : [];
     document.getElementById("theatresTable").innerHTML = tArr.length
       ? tArr.map(t => `
           <tr>
             <td style="font-weight:700">${t.name}</td>
             <td style="color:var(--muted)">${t.location}</td>
-            <td style="color:var(--muted)">—</td>
+            <td><span class="badge ${t.source === 'OSM' ? 'paid' : 'user'}">${t.source || "SEED"}</span></td>
+            <td style="color:var(--muted)">${t.screenCount ?? 1} Screen(s)</td>
           </tr>`).join("")
-      : `<tr><td colspan="3" style="text-align:center;color:var(--muted)">No theatres</td></tr>`;
+      : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">No theatres</td></tr>`;
   }
+
+  if (id === "shows") {
+    const [movies, theatres] = await Promise.all([apiFetch("/movies"), apiFetch("/theatres")]);
+    const mArr = Array.isArray(movies) ? movies : [];
+    const tArr = Array.isArray(theatres) ? theatres : [];
+    const sTh = document.getElementById("sTheatreSel");
+    const sMv = document.getElementById("sMovieSel");
+    const sDt = document.getElementById("sShowDate");
+    if (sTh) sTh.innerHTML = tArr.map(t => `<option value="${t.name}">${t.name} (${t.location})</option>`).join("");
+    if (sMv) sMv.innerHTML = mArr.map(m => `<option value="${m.title}">${m.title}</option>`).join("");
+    if (sDt && !sDt.value) {
+      const now = new Date();
+      sDt.value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+    }
+    document.getElementById("moviesAdminTable").innerHTML = mArr.length
+      ? mArr.map(m => `
+          <tr>
+            <td style="font-weight:700">${m.title}</td>
+            <td style="color:var(--muted)">${(m.genres || []).join(", ")}</td>
+            <td>⭐ ${m.rating || "8.0"}</td>
+            <td>${m.duration || "—"}</td>
+            <td><span class="badge user">${m.source || "SEED"}</span></td>
+          </tr>`).join("")
+      : `<tr><td colspan="5" style="text-align:center;color:var(--muted)">No movies</td></tr>`;
+  }
+
+  if (id === "kitchen") {
+    const orders = await apiFetch("/admin/snacks");
+    const arr = Array.isArray(orders) ? orders : [];
+    document.getElementById("kitchenTable").innerHTML = arr.length
+      ? arr.map(o => `
+          <tr>
+            <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8rem">${o.show || "—"}</td>
+            <td style="font-size:.82rem">${(o.items || []).map(i => `${i.qty}× ${i.name}`).join(", ")}</td>
+            <td>₹${o.total_amount || 0}</td>
+            <td><span class="badge paid">${o.status}</span></td>
+            <td>${o.status !== "READY" ? `<button class="btn-sm" style="background:rgba(74,222,128,.16);color:#4ade80;border:1px solid rgba(74,222,128,.35)" onclick="markSnackReady('${o.id}', this)">Mark Ready</button>` : "✓ Done"}</td>
+          </tr>`).join("")
+      : `<tr><td colspan="5" style="text-align:center;color:var(--muted)">No snack pre-orders yet</td></tr>`;
+  }
+}
+
+async function markSnackReady(id, btn) {
+  btn.textContent = "…";
+  try {
+    await fetch(`${API_BASE}/admin/snacks/${id}/status`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "READY" })
+    });
+    btn.closest("tr").querySelector(".badge").textContent = "READY";
+    btn.replaceWith("✓ Done");
+  } catch { btn.textContent = "Error"; }
 }
 
 /* ── ACTIONS ─────────────────────────────────────────────── */
@@ -388,6 +538,93 @@ async function promoteUser(email, role, btn) {
     btn.closest("tr").querySelector(".badge").textContent = role;
     btn.remove();
   } catch { btn.textContent = "Error"; }
+}
+
+async function discoverRealTheatres(btn) {
+  const city = document.getElementById("discoverCityInput").value.trim() || "Coimbatore";
+  btn.disabled = true; btn.textContent = "⏳ Syncing…";
+  try {
+    const r = await fetch(`${API_BASE}/theatres/discover`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ city })
+    });
+    const d = await r.json();
+    if (window.showToast) window.showToast(d.message || "Synced theatres!", "success");
+    await loadPanel("theatres");
+  } catch { if (window.showToast) window.showToast("Failed to sync theatres", "error"); }
+  finally { btn.disabled = false; btn.textContent = "📡 Sync Real Theatres"; }
+}
+
+async function createPartnerTheatre(e) {
+  e.preventDefault();
+  try {
+    const r = await fetch(`${API_BASE}/admin/theatres`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: document.getElementById("newVenueName").value,
+        location: document.getElementById("newVenueLoc").value,
+        screenName: document.getElementById("newVenueScreen").value,
+        timings: document.getElementById("newVenueTimings").value
+      })
+    });
+    const d = await r.json();
+    if (window.showToast) window.showToast(d.message || "Saved theatre", r.ok ? "success" : "error");
+    if (r.ok) { e.target.reset(); await loadPanel("theatres"); }
+  } catch { if (window.showToast) window.showToast("Error creating theatre", "error"); }
+}
+
+async function syncTmdbMovies(btn) {
+  btn.disabled = true; btn.textContent = "⏳ Syncing TMDB…";
+  try {
+    const r = await fetch(`${API_BASE}/admin/movies/sync-tmdb`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ region: "IN" })
+    });
+    const d = await r.json();
+    if (window.showToast) window.showToast(d.message || "Done", r.ok ? "success" : "warn", 5000);
+    if (r.ok) await loadPanel("shows");
+  } catch { if (window.showToast) window.showToast("TMDB request failed", "error"); }
+  finally { btn.disabled = false; btn.textContent = "🔄 Sync TMDB Now Playing"; }
+}
+
+async function addMovieCatalog(e) {
+  e.preventDefault();
+  try {
+    const r = await fetch(`${API_BASE}/admin/movies`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: document.getElementById("mTitle").value,
+        genres: document.getElementById("mGenres").value,
+        duration: document.getElementById("mDuration").value,
+        rating: document.getElementById("mRating").value
+      })
+    });
+    const d = await r.json();
+    if (window.showToast) window.showToast(d.message || "Movie added", r.ok ? "success" : "error");
+    if (r.ok) { e.target.reset(); await loadPanel("shows"); }
+  } catch { if (window.showToast) window.showToast("Failed to save movie", "error"); }
+}
+
+async function scheduleMovieShow(e) {
+  e.preventDefault();
+  try {
+    const r = await fetch(`${API_BASE}/admin/shows`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        theatreName: document.getElementById("sTheatreSel").value,
+        movieTitle: document.getElementById("sMovieSel").value,
+        showDate: document.getElementById("sShowDate").value,
+        timings: document.getElementById("sTimings").value
+      })
+    });
+    const d = await r.json();
+    if (window.showToast) window.showToast(d.message || "Show scheduled!", r.ok ? "success" : "error");
+  } catch { if (window.showToast) window.showToast("Failed to schedule show", "error"); }
 }
 </script>
 

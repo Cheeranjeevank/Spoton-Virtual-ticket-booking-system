@@ -4,11 +4,13 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>Select Seats • SpotOn</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23F84464'/><text x='16' y='22' text-anchor='middle' font-size='18' fill='white' font-family='sans-serif' font-weight='900'>S</text></svg>"/>
   <link rel="stylesheet" href="style.css"/>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
   <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+  <script src="js/toast.js"></script>
 
-  <!-- Three.js import-map (must be before any module scripts) -->
+  <!-- Three.js import-map -->
   <script type="importmap">
   {
     "imports": {
@@ -18,35 +20,53 @@
   </script>
 
   <style>
-    /* BMS-STYLE SEAT SELECTION PAGE */
+    :root {
+      --ss-bg: #1C1C28;
+      --ss-surface: #14141F;
+      --ss-card: rgba(255,255,255,0.04);
+      --ss-border: rgba(255,255,255,0.09);
+      --ss-accent: #F84464;
+      --ss-accent-hi: #FF6B88;
+      --ss-muted: #AAA9B2;
+      --ss-vip: #D4AF37;
+      --ss-premium: #8B5CF6;
+      --ss-normal: #3DA84A;
+    }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
+    html, body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
     body {
-      background: #1C1C28;
+      background: var(--ss-bg);
       color: #fff;
       font-family: 'Nunito', 'Inter', sans-serif;
       min-height: 100vh;
-      padding-bottom: 80px;
+      padding-bottom: 92px;
+    }
+    body div, body header, body section, body button, body dialog {
+      box-sizing: border-box;
     }
 
     /* HEADER */
     .ss-header {
-      background: #14141F;
-      border-bottom: 1px solid rgba(255,255,255,0.08);
+      background: var(--ss-surface);
+      border-bottom: 1px solid var(--ss-border);
       padding: 0.75rem 1.5rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 1rem;
       position: sticky;
       top: 0;
       z-index: 100;
     }
     .ss-logo { font-size: 1.3rem; font-weight: 900; color: #fff; text-decoration: none; }
-    .ss-logo span { color: #F84464; }
+    .ss-logo span { color: var(--ss-accent); }
     .ss-breadcrumb {
       font-size: 0.78rem;
-      color: #AAA9B2;
+      color: var(--ss-muted);
       display: flex;
       align-items: center;
       gap: 0.4rem;
@@ -67,11 +87,10 @@
       background: rgba(248,68,100,0.1);
       font-size: 0.8rem;
       font-weight: 700;
-      color: #F84464;
+      color: var(--ss-accent);
+      white-space: nowrap;
     }
-    #sessionTimer.urgent {
-      animation: pulse-red 1s infinite;
-    }
+    #sessionTimer.urgent { animation: pulse-red 1s infinite; }
     @keyframes pulse-red {
       0%,100% { box-shadow: 0 0 0 0 rgba(248,68,100,0); }
       50% { box-shadow: 0 0 0 4px rgba(248,68,100,0.3); }
@@ -80,92 +99,102 @@
     /* MAIN LAYOUT */
     .ss-layout {
       display: grid;
-      grid-template-columns: 1fr 380px;
-      gap: 0;
-      max-width: 1300px;
+      grid-template-columns: 1fr 400px;
+      gap: 1.5rem;
+      max-width: 1360px;
       margin: 0 auto;
-      padding: 1.5rem 1rem;
+      padding: 1.5rem 1.2rem;
       align-items: start;
     }
-    @media (max-width: 900px) {
+    @media (max-width: 960px) {
       .ss-layout { grid-template-columns: 1fr; }
-      .ss-view-panel { display: none; }
+      .ss-map-panel { padding-right: 0; }
+      .ss-view-panel { position: static; }
     }
 
     /* LEFT: SEAT MAP */
-    .ss-map-panel { padding-right: 1.5rem; }
+    .ss-map-panel { min-width: 0; }
 
     /* Screen graphic */
     .ss-screen-wrap {
       text-align: center;
-      margin-bottom: 2rem;
-    }
-    .ss-screen {
-      display: inline-block;
-      width: min(90%, 600px);
-      height: 6px;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
-      border-radius: 50%;
-      box-shadow: 0 0 40px 4px rgba(255,255,255,0.2), 0 0 80px 10px rgba(255,255,255,0.08);
-      margin-bottom: 0.5rem;
+      margin-bottom: 1.8rem;
     }
     .ss-screen-arc {
       width: min(90%, 600px);
       height: 30px;
       margin: 0 auto;
-      border: 2px solid rgba(255,255,255,0.15);
+      border: 2px solid rgba(248,68,100,0.35);
       border-bottom: none;
       border-radius: 80% 80% 0 0 / 100% 100% 0 0;
-      position: relative;
+      box-shadow: 0 -10px 30px rgba(248,68,100,0.12);
+    }
+    .ss-screen {
+      display: inline-block;
+      width: min(90%, 600px);
+      height: 5px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.65), transparent);
+      border-radius: 50%;
+      box-shadow: 0 0 40px 4px rgba(255,255,255,0.2), 0 0 70px 10px rgba(248,68,100,0.15);
+      margin-bottom: 0.45rem;
     }
     .ss-screen-label {
       font-size: 0.7rem;
-      color: rgba(255,255,255,0.4);
-      letter-spacing: 0.15em;
+      color: rgba(255,255,255,0.45);
+      letter-spacing: 0.16em;
       text-transform: uppercase;
-      margin-top: 0.5rem;
     }
 
     /* Seat rows */
-    .ss-rows { display: flex; flex-direction: column; gap: 0.5rem; align-items: center; }
+    .ss-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 0.52rem;
+      align-items: center;
+      overflow-x: auto;
+      padding: 0.5rem 0.25rem;
+    }
     .ss-row {
       display: flex;
       align-items: center;
-      gap: 0.4rem;
+      gap: 0.45rem;
     }
     .ss-row-label {
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: #AAA9B2;
-      width: 22px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--ss-muted);
+      width: 24px;
       text-align: center;
       flex-shrink: 0;
     }
-    .ss-row-seats { display: flex; gap: 0.35rem; flex-wrap: nowrap; }
-    .ss-row-gap { width: 1.2rem; flex-shrink: 0; }
+    .ss-row-seats { display: flex; gap: 0.36rem; flex-wrap: nowrap; }
+    .ss-row-gap { width: 1.3rem; flex-shrink: 0; }
 
     /* Individual seat */
     .ss-seat {
       width: 34px;
       height: 32px;
-      border-radius: 6px 6px 4px 4px;
+      border-radius: 7px 7px 4px 4px;
       border: 1.5px solid;
+      background-color: transparent;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      font-size: 0.65rem;
-      font-weight: 700;
-      transition: all 0.15s ease;
+      font-family: inherit;
+      font-size: 0.66rem;
+      font-weight: 800;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
       position: relative;
       flex-shrink: 0;
+      padding: 0;
     }
     .ss-seat::before {
       content: '';
       position: absolute;
       top: -4px;
-      left: 4px;
-      right: 4px;
+      left: 5px;
+      right: 5px;
       height: 4px;
       border-radius: 4px 4px 0 0;
       background: inherit;
@@ -174,16 +203,153 @@
     }
 
     /* Seat states */
-    .ss-seat.available-vip     { background: rgba(212,175,55,0.12); border-color: #D4AF37; color: #D4AF37; }
-    .ss-seat.available-premium { background: rgba(139,92,246,0.12); border-color: #8B5CF6; color: #8B5CF6; }
-    .ss-seat.available-normal  { background: rgba(61,168,74,0.12);  border-color: #3DA84A; color: #3DA84A; }
-    .ss-seat.selected { background: #F84464 !important; border-color: #F84464 !important; color: #fff !important; box-shadow: 0 0 12px rgba(248,68,100,0.6); }
-    .ss-seat.booked   { background: rgba(139,20,20,0.3); border-color: #5A1010; color: rgba(255,255,255,0.3); cursor: not-allowed; }
-    .ss-seat.locked   { background: rgba(180,134,0,0.2); border-color: #B8860B; color: #B8860B; cursor: not-allowed; animation: locked-pulse 1.5s ease-in-out infinite; }
+    .ss-seat.available-vip     { background: rgba(212,175,55,0.12); border-color: var(--ss-vip); color: var(--ss-vip); }
+    .ss-seat.available-premium { background: rgba(139,92,246,0.12); border-color: var(--ss-premium); color: var(--ss-premium); }
+    .ss-seat.available-normal  { background: rgba(61,168,74,0.12);  border-color: var(--ss-normal); color: var(--ss-normal); }
+    .ss-seat.selected {
+      background: var(--ss-accent);
+      border-color: #fff;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(248,68,100,0.75);
+    }
+    .ss-seat.recommended:not(.selected):not(.booked):not(.locked) {
+      box-shadow: 0 0 0 2px #06B6D4, 0 0 14px rgba(6,182,212,0.55);
+      border-color: #22D3EE;
+    }
+    .ss-seat.friend-pick:not(.selected):not(.booked) {
+      box-shadow: 0 0 0 2px #38BDF8, 0 0 12px rgba(56,189,248,0.6);
+      border-color: #38BDF8;
+    }
+    .ss-seat.booked {
+      background: rgba(139,20,20,0.28);
+      border-color: #4E1616;
+      color: rgba(255,255,255,0.22);
+      cursor: not-allowed;
+    }
+    .ss-seat.locked {
+      background: rgba(180,134,0,0.2);
+      border-color: #B8860B;
+      color: #D4AF37;
+      cursor: not-allowed;
+      animation: locked-pulse 1.5s ease-in-out infinite;
+    }
     .ss-seat:hover:not(.booked):not(.locked) {
-      transform: scale(1.15);
-      box-shadow: 0 0 10px currentColor;
+      transform: scale(1.14);
+      box-shadow: 0 0 12px currentColor;
       z-index: 2;
+    }
+
+    /* SMART TOOLBAR & GROUP ROOM BAR */
+    .ss-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-bottom: 1.2rem;
+      padding: 0.55rem 0.8rem;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--ss-border);
+      border-radius: 12px;
+    }
+    .ss-tgroup {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .ss-tsep {
+      width: 1px;
+      height: 20px;
+      border-inline-start: 1px solid rgba(255,255,255,0.14);
+    }
+    .ss-tbtn, .ss-tsel {
+      min-inline-size: 30px;
+      min-block-size: 32px;
+      padding: 0.35rem 0.72rem;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.05);
+      color: #e5e7eb;
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ss-tbtn:focus-visible, .ss-tsel:focus-visible, .copy-button:focus-visible {
+      outline: 2px solid var(--ss-accent);
+      outline-offset: 2px;
+    }
+    @media (hover: hover) {
+      .ss-tbtn:hover { background: rgba(248,68,100,0.16); border-color: rgba(248,68,100,0.45); color: #fff; }
+    }
+    .ss-tbtn[aria-pressed="true"] {
+      background: rgba(6,182,212,0.2);
+      border-color: #22D3EE;
+      color: #67E8F9;
+      box-shadow: inset 0 0 0 1px rgba(34,211,238,0.4);
+    }
+    .ss-tbtn.primary-tool {
+      background: rgba(248,68,100,0.16);
+      border-color: rgba(248,68,100,0.45);
+      color: #FF85A1;
+    }
+
+    /* Group Invite Strip */
+    .ss-group-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+      padding: 0.55rem 0.9rem;
+      border-radius: 11px;
+      border: 1px solid rgba(56,189,248,0.35);
+      background: rgba(56,189,248,0.08);
+      font-size: 0.76rem;
+    }
+    .ss-group-bar.open { display: flex; }
+    .ss-group-input {
+      flex: 1;
+      min-width: 170px;
+      background: rgba(12,12,22,0.7);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 7px;
+      color: #bae6fd;
+      padding: 0.32rem 0.55rem;
+      font-size: 0.72rem;
+      font-family: inherit;
+    }
+    .copy-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .copy-button {
+      min-inline-size: 30px;
+      min-block-size: 30px;
+      padding: 0.3rem 0.68rem;
+      border-radius: 7px;
+      border: 1px solid rgba(56,189,248,0.45);
+      background: rgba(56,189,248,0.16);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .copy-tip {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #4ade80;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+    .copy-button[data-copied] + .copy-tip { opacity: 1; }
+    .copy-button[data-failed] + .copy-tip { opacity: 1; color: #f87171; }
+    @media (prefers-reduced-motion: reduce) {
+      .copy-tip, .ss-tbtn { transition: opacity 0.05s; }
     }
     @keyframes locked-pulse {
       0%,100% { box-shadow: none; }
@@ -193,19 +359,19 @@
     /* Legend */
     .ss-legend {
       display: flex;
-      gap: 1.2rem;
+      gap: 1.1rem;
       flex-wrap: wrap;
-      margin-top: 1.8rem;
-      padding-top: 1.2rem;
-      border-top: 1px solid rgba(255,255,255,0.08);
+      margin-top: 1.6rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--ss-border);
       justify-content: center;
     }
     .ss-legend-item {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: 0.45rem;
       font-size: 0.78rem;
-      color: #AAA9B2;
+      color: var(--ss-muted);
     }
     .ss-legend-dot {
       width: 16px;
@@ -214,44 +380,80 @@
       border: 1.5px solid;
     }
 
-    /* RIGHT: 3D VIEW PANEL */
+    /* RIGHT: COMPACT 3D PREVIEW PANEL */
     .ss-view-panel {
       position: sticky;
-      top: 80px;
-      background: #14141F;
+      top: 76px;
+      background: var(--ss-surface);
       border-radius: 16px;
-      border: 1px solid rgba(255,255,255,0.08);
+      border: 1px solid var(--ss-border);
       overflow: hidden;
       height: fit-content;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      box-shadow: 0 10px 36px rgba(0,0,0,0.5);
     }
     .ss-view-header {
-      padding: 0.85rem 1.2rem 0.75rem;
+      padding: 0.85rem 1.1rem 0.65rem;
       border-bottom: 1px solid rgba(255,255,255,0.06);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 0.5rem;
     }
     .ss-view-title {
-      font-size: 0.88rem;
+      font-size: 0.9rem;
       font-weight: 800;
       display: flex;
       align-items: center;
       gap: 0.5rem;
     }
     .ss-view-badge {
-      font-size: 0.7rem;
-      padding: 0.2rem 0.6rem;
+      font-size: 0.68rem;
+      padding: 0.18rem 0.55rem;
       border-radius: 999px;
       border: 1px solid;
-      font-weight: 700;
+      font-weight: 800;
     }
 
-    /* 3D canvas container */
+    /* Compact angle switcher tabs */
+    .ss-mini-tabs {
+      display: flex;
+      overflow-x: auto;
+      scrollbar-width: none;
+      background: rgba(0,0,0,0.28);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      padding: 0 0.6rem;
+      gap: 0.25rem;
+    }
+    .ss-mini-tabs::-webkit-scrollbar { display: none; }
+    .ss-mini-tab {
+      position: relative;
+      flex: none;
+      background: transparent;
+      border: none;
+      color: var(--ss-muted);
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.55rem 0.75rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+    .ss-mini-tab:hover { color: #fff; }
+    .ss-mini-tab[aria-selected="true"] {
+      color: #fff;
+    }
+    .ss-mini-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--ss-accent);
+    }
+
     #theatre3dContainer {
       width: 100%;
-      height: 240px;
-      background: #08080F;
+      height: 235px;
+      background: #07070E;
       position: relative;
       cursor: grab;
     }
@@ -261,27 +463,19 @@
       height: 100% !important;
     }
 
-    /* Loading / placeholder overlay */
-    #viewerOverlay {
+    .ss-canvas-pill {
       position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: #08080F;
-      color: #AAA9B2;
-      gap: 0.6rem;
-      text-align: center;
-      padding: 1rem;
+      left: 10px;
+      bottom: 10px;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      background: rgba(12,12,22,0.82);
+      border: 1px solid rgba(255,255,255,0.14);
+      font-size: 0.68rem;
+      color: #e5e7eb;
       pointer-events: none;
-      transition: opacity 0.4s;
     }
-    #viewerOverlay.hidden { opacity: 0; }
-    #viewerOverlay .ov-icon { font-size: 2.5rem; }
-    #viewerOverlay .ov-text { font-size: 0.82rem; line-height: 1.4; }
 
-    /* Loading spinner */
     #viewerLoader {
       position: absolute;
       inset: 0;
@@ -293,41 +487,78 @@
     }
     #viewerLoader.show { display: flex; }
     .loader-ring {
-      width: 36px; height: 36px;
+      width: 34px; height: 34px;
       border: 3px solid rgba(248,68,100,0.2);
-      border-top-color: #F84464;
+      border-top-color: var(--ss-accent);
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
     .ss-view-info {
-      padding: 0.75rem 1.2rem;
+      padding: 0.8rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
     }
     .ss-view-seat-label {
-      font-size: 0.82rem;
-      color: #AAA9B2;
-      margin-bottom: 0.3rem;
+      font-size: 0.84rem;
+      color: var(--ss-muted);
     }
     .ss-view-seat-label strong { color: #fff; }
 
-    /* Drag hint bar */
-    .drag-hint {
+    .ss-metrics-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.45rem;
+    }
+    .ss-metric-box {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 10px;
+      padding: 0.45rem 0.55rem;
       text-align: center;
-      padding: 0.25rem;
-      font-size: 0.68rem;
-      color: rgba(255,255,255,0.28);
-      background: rgba(0,0,0,0.3);
-      transition: opacity 0.5s;
-      letter-spacing: 0.05em;
+    }
+    .ss-metric-val {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #fff;
+    }
+    .ss-metric-lbl {
+      display: block;
+      font-size: 0.65rem;
+      color: var(--ss-muted);
+    }
+
+    .ss-expand-btn {
+      width: 100%;
+      padding: 0.68rem 1rem;
+      border-radius: 10px;
+      border: 1px solid rgba(248,68,100,0.45);
+      background: rgba(248,68,100,0.14);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      transition: background 0.18s ease, transform 0.15s ease;
+    }
+    .ss-expand-btn:hover {
+      background: rgba(248,68,100,0.26);
+      transform: translateY(-1px);
     }
 
     /* Category pricing table */
     .ss-pricing {
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
-      padding: 0.8rem 1.2rem;
+      gap: 0.45rem;
+      padding: 0.8rem 1.1rem 1rem;
       border-top: 1px solid rgba(255,255,255,0.06);
     }
     .ss-price-row {
@@ -349,21 +580,22 @@
       position: fixed;
       bottom: 0; left: 0; right: 0;
       z-index: 200;
-      background: #14141F;
-      border-top: 1px solid rgba(248,68,100,0.2);
-      padding: 0.85rem 1.5rem;
+      background: rgba(20,20,31,0.97);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(248,68,100,0.28);
+      padding: 0.8rem 1.5rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 1rem;
+      gap: 0.9rem;
       transform: translateY(100%);
-      transition: transform 0.3s ease;
+      transition: transform 0.25s ease;
     }
     #seatBar.visible { transform: translateY(0); }
 
     .sbar-seats {
       display: flex;
-      gap: 0.5rem;
+      gap: 0.45rem;
       flex-wrap: wrap;
       flex: 1;
     }
@@ -371,55 +603,407 @@
       padding: 0.3rem 0.7rem;
       border-radius: 8px;
       font-size: 0.78rem;
-      font-weight: 700;
-      background: rgba(248,68,100,0.15);
-      border: 1px solid rgba(248,68,100,0.3);
-      color: #F84464;
+      font-weight: 800;
+      background: rgba(248,68,100,0.16);
+      border: 1px solid rgba(248,68,100,0.35);
+      color: var(--ss-accent-hi);
+      cursor: pointer;
       animation: chipPop 0.2s ease;
     }
+    .sbar-chip:hover { background: rgba(248,68,100,0.28); }
     @keyframes chipPop {
-      from { transform: scale(0.8); opacity: 0; }
+      from { transform: scale(0.85); opacity: 0; }
       to   { transform: scale(1);   opacity: 1; }
     }
     .sbar-total {
-      font-size: 0.82rem;
-      color: #AAA9B2;
+      font-size: 0.8rem;
+      color: var(--ss-muted);
       white-space: nowrap;
     }
-    .sbar-total strong { font-size: 1.2rem; color: #fff; display: block; }
-    .sbar-btn {
-      padding: 0.75rem 2rem;
+    .sbar-total strong { font-size: 1.15rem; color: #fff; display: block; }
+    .sbar-preview-btn {
+      padding: 0.7rem 1.15rem;
       border-radius: 10px;
-      background: #F84464;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18);
       color: #fff;
-      font-size: 0.95rem;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.18s ease;
+    }
+    .sbar-preview-btn:hover { background: rgba(255,255,255,0.16); }
+    .sbar-btn {
+      padding: 0.72rem 1.8rem;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #F84464, #e02d4f);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.94rem;
       font-weight: 800;
       border: none;
       cursor: pointer;
-      transition: all 0.2s;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
       white-space: nowrap;
+      box-shadow: 0 4px 18px rgba(248,68,100,0.4);
     }
-    .sbar-btn:hover { background: #e02d4f; transform: scale(1.03); }
-    .sbar-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .sbar-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(248,68,100,0.55); }
+    .sbar-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     /* Max seats warning */
     .ss-max-warn {
       text-align: center;
       padding: 0.5rem;
-      font-size: 0.78rem;
-      color: #F84464;
+      font-size: 0.8rem;
+      color: var(--ss-accent);
       display: none;
     }
-    .ss-max-warn.show { display: block; animation: fadeIn 0.3s ease; }
-    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .ss-max-warn.show { display: block; }
+
+    /* ============================================================
+       FULL-WINDOW 3-ANGLE MODAL DIALOG (Native <dialog> top-layer)
+       ============================================================ */
+    #fullViewDialog {
+      border: none;
+      padding: 0;
+      margin: 0;
+      width: 100vw;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      background: #0B0B14;
+      color: #fff;
+      font-family: 'Nunito', 'Inter', sans-serif;
+    }
+    #fullViewDialog:modal {
+      overscroll-behavior: contain;
+    }
+    #fullViewDialog::backdrop {
+      background: rgba(5,5,12,0.9);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    #fullViewDialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Modal Top Header */
+    .fv-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.9rem;
+      padding: 0.65rem 1.2rem;
+      background: #12121E;
+      border-bottom: 1px solid rgba(255,255,255,0.09);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .fv-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+    .fv-brand h1 {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .fv-sub {
+      font-size: 0.74rem;
+      color: var(--ss-muted);
+      white-space: nowrap;
+    }
+
+    /* Layout Tablist inside Modal */
+    .fv-tablist {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 0.2rem 0.35rem;
+    }
+    .fv-tablist::-webkit-scrollbar { display: none; }
+    .fv-tab {
+      position: relative;
+      flex: none;
+      background: transparent;
+      border: none;
+      color: var(--ss-muted);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.45rem 0.8rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+    .fv-tab:hover { color: #fff; }
+    .fv-tab[aria-selected="true"] {
+      color: #fff;
+    }
+    .fv-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--ss-accent);
+    }
+
+    .fv-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-shrink: 0;
+    }
+    .fv-auto-toggle {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.74rem;
+      color: var(--ss-muted);
+      cursor: pointer;
+      user-select: none;
+      padding: 0.35rem 0.6rem;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.03);
+    }
+    .fv-auto-toggle input { accent-color: var(--ss-accent); cursor: pointer; }
+
+    .fv-btn-secondary {
+      padding: 0.46rem 0.9rem;
+      border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.07);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .fv-btn-secondary:hover { background: rgba(255,255,255,0.14); }
+    .fv-btn-primary {
+      padding: 0.48rem 1.1rem;
+      border-radius: 9px;
+      border: none;
+      background: linear-gradient(135deg, #F84464, #e02d4f);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 3px 14px rgba(248,68,100,0.45);
+    }
+    .fv-btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+    .fv-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Modal Selected Seat Strip */
+    .fv-seat-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.5rem 1.2rem;
+      background: #0F0F1A;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .fv-seat-pills {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .fv-strip-label {
+      font-size: 0.74rem;
+      color: var(--ss-muted);
+      font-weight: 700;
+      margin-right: 0.2rem;
+    }
+    .fv-seat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.28rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.05);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .fv-seat-pill[aria-current="true"] {
+      background: rgba(248,68,100,0.22);
+      border-color: var(--ss-accent);
+      box-shadow: 0 0 12px rgba(248,68,100,0.35);
+    }
+    .fv-pill-remove {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.14);
+      font-size: 0.65rem;
+      line-height: 1;
+    }
+    .fv-pill-remove:hover { background: var(--ss-accent); }
+
+    .fv-telemetry {
+      font-size: 0.78rem;
+      color: #d1d5db;
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      flex-wrap: wrap;
+    }
+    .fv-score-badge {
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: rgba(61,168,74,0.16);
+      border: 1px solid rgba(61,168,74,0.45);
+      color: #4ade80;
+      font-weight: 800;
+      font-size: 0.72rem;
+    }
+
+    /* Full-Window Stage + 3-Pane Split Grid */
+    .fv-stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: #0B0B14;
+      overflow: hidden;
+    }
+    .fv-grid {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      padding: 10px;
+      gap: 10px;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1.18fr 0.82fr;
+      pointer-events: none;
+    }
+    .fv-grid[data-layout="solo"] {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+    }
+    @media (max-width: 820px) {
+      .fv-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1.2fr 0.9fr 0.9fr;
+      }
+    }
+
+    .fv-pane {
+      position: relative;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+      pointer-events: auto;
+      cursor: grab;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .fv-pane[data-view="seat"] {
+      grid-column: 1 / -1;
+      border-color: rgba(248,68,100,0.4);
+    }
+    .fv-grid[data-layout="solo"] .fv-pane {
+      grid-column: 1 / -1;
+    }
+    .fv-pane.fv-hidden {
+      display: none;
+    }
+
+    .fv-pane-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.6rem 0.8rem;
+      background: linear-gradient(to bottom, rgba(8,8,15,0.82), transparent);
+      pointer-events: none;
+    }
+    .fv-pane-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.28rem 0.7rem;
+      border-radius: 999px;
+      background: rgba(14,14,26,0.86);
+      border: 1px solid rgba(255,255,255,0.16);
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: #fff;
+    }
+    .fv-pane-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--ss-accent);
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 900;
+    }
+    .fv-pane-controls {
+      display: flex;
+      gap: 0.35rem;
+      pointer-events: auto;
+    }
+    .fv-mini-btn {
+      padding: 0.24rem 0.55rem;
+      border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(14,14,26,0.82);
+      color: #e5e7eb;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .fv-mini-btn:hover { background: rgba(248,68,100,0.35); border-color: var(--ss-accent); color: #fff; }
+
+    .fv-pane-bottom {
+      padding: 0.45rem 0.8rem;
+      background: linear-gradient(to top, rgba(8,8,15,0.75), transparent);
+      font-size: 0.68rem;
+      color: rgba(255,255,255,0.62);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
 
   <!-- HEADER -->
   <header class="ss-header">
-    <div style="display:flex;align-items:center;gap:1.2rem">
-      <a href="main.html" class="ss-logo">Spot<span>On.</span></a>
+    <div style="display:flex;align-items:center;gap:1.1rem">
+      <a href="movies.html" class="ss-logo">Spot<span>On.</span></a>
       <div class="ss-breadcrumb" id="breadcrumb">
         <strong id="bc-movie">—</strong>
         <span class="sep">›</span>
@@ -434,7 +1018,7 @@
     </div>
     <div class="ss-header-right">
       <div id="sessionTimer">⏱ <span id="timerDisplay">05:00</span></div>
-      <a href="movies.html" style="color:#AAA9B2;font-size:1.3rem;text-decoration:none">✕</a>
+      <a href="movies.html" aria-label="Back to movies" style="color:#AAA9B2;font-size:1.3rem;text-decoration:none">✕</a>
     </div>
   </header>
 
@@ -443,86 +1027,223 @@
 
     <!-- LEFT: SEAT MAP -->
     <div class="ss-map-panel">
-      <!-- Screen visual -->
+      <!-- SMART BEST-SEAT & MULTIPLAYER TOOLBAR -->
+      <div class="ss-toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="Seat assistance tools">
+        <div class="ss-tgroup" role="group" aria-label="Best seat finder">
+          <select id="bestSeatCount" class="ss-tsel" aria-label="Number of seats to find">
+            <option value="1">1 Seat</option>
+            <option value="2" selected>2 Seats</option>
+            <option value="3">3 Seats</option>
+            <option value="4">4 Seats</option>
+          </select>
+          <button type="button" class="ss-tbtn primary-tool" id="autoPickBtn">✨ Find Best Seats</button>
+          <button type="button" class="ss-tbtn" id="sweetSpotToggle" aria-pressed="false">💡 Sweet Spots</button>
+        </div>
+        <span class="ss-tsep" role="separator" aria-orientation="vertical"></span>
+        <div class="ss-tgroup" role="group" aria-label="Live room and alerts">
+          <button type="button" class="ss-tbtn" id="inviteGroupBtn">👥 Book Together</button>
+          <button type="button" class="ss-tbtn" id="waitlistBtn">🔔 Seat Alert</button>
+        </div>
+      </div>
+
+      <!-- MULTIPLAYER GROUP ROOM BANNER -->
+      <div class="ss-group-bar" id="groupBar">
+        <span id="groupPresenceBadge" style="font-weight:800;color:#7dd3fc">👥 1 in room</span>
+        <input type="text" readonly id="groupInviteLink" class="ss-group-input" aria-label="Group room invite URL"/>
+        <span class="copy-wrap">
+          <button type="button" class="copy-button" id="copyRoomBtn" command="--copy" commandfor="groupInviteLink" aria-label="Copy group invite link">Copy Link</button>
+          <span class="copy-tip" role="status"></span>
+        </span>
+      </div>
+
       <div class="ss-screen-wrap">
         <div class="ss-screen-arc"></div>
         <div class="ss-screen"></div>
-        <div class="ss-screen-label">All eyes this way please!</div>
+        <div class="ss-screen-label">All eyes this way please</div>
       </div>
 
-      <!-- Seat rows rendered by JS -->
       <div class="ss-rows" id="seatRows">
         <div style="color:#AAA9B2;text-align:center;padding:2rem">Loading seats…</div>
       </div>
 
       <div class="ss-max-warn" id="maxWarn">⚠️ You can select a maximum of 6 seats</div>
 
-      <!-- Legend -->
       <div class="ss-legend" id="seatLegend">
         <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(212,175,55,0.2);border-color:#D4AF37"></div>VIP</div>
         <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(139,92,246,0.2);border-color:#8B5CF6"></div>Premium</div>
         <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(61,168,74,0.2);border-color:#3DA84A"></div>Normal</div>
-        <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(248,68,100,0.4);border-color:#F84464"></div>Selected</div>
+        <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(248,68,100,0.45);border-color:#F84464"></div>Selected</div>
+        <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(6,182,212,0.25);border-color:#22D3EE"></div>Sweet Spot</div>
+        <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(56,189,248,0.25);border-color:#38BDF8"></div>Friend Pick</div>
         <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(139,20,20,0.4);border-color:#5A1010"></div>Booked</div>
         <div class="ss-legend-item"><div class="ss-legend-dot" style="background:rgba(180,134,0,0.3);border-color:#B8860B"></div>Locked</div>
       </div>
     </div>
 
-    <!-- RIGHT: 3D THEATRE VIEW PANEL -->
+    <!-- RIGHT: COMPACT 3D SEAT PREVIEW PANEL -->
     <div class="ss-view-panel">
       <div class="ss-view-header">
         <div class="ss-view-title">
-          🎭 Seat Preview
-          <span class="ss-view-badge" id="viewBadge" style="border-color:#AAA9B2;color:#AAA9B2">3D View</span>
+          🎭 3D Seat Preview
+          <span class="ss-view-badge" id="viewBadge" style="border-color:#AAA9B2;color:#AAA9B2">Live</span>
         </div>
-        <span style="font-size:0.72rem;color:#AAA9B2">Hover any seat</span>
+        <span style="font-size:0.72rem;color:#AAA9B2">Hover or click seat</span>
       </div>
 
-      <!-- Three.js canvas mount point -->
-      <div id="theatre3dContainer" style="position:relative;">
-        <!-- Placeholder shown before first seat hover -->
-        <div id="viewerOverlay">
-          <div class="ov-icon">🎬</div>
-          <div class="ov-text">Hover over any seat<br>to preview your view of the screen</div>
-        </div>
-        <!-- Loading spinner shown while Three.js inits -->
-        <div id="viewerLoader">
-          <div class="loader-ring"></div>
-        </div>
+      <div class="ss-mini-tabs" role="tablist" aria-label="Quick preview camera angle">
+        <button type="button" class="ss-mini-tab" role="tab" aria-selected="true" data-mini-mode="seat">Seat View (180°)</button>
+        <button type="button" class="ss-mini-tab" role="tab" aria-selected="false" data-mini-mode="aerial">Aerial View</button>
+        <button type="button" class="ss-mini-tab" role="tab" aria-selected="false" data-mini-mode="total">Total Hall</button>
       </div>
 
-      <!-- Drag hint -->
-      <div class="drag-hint" id="dragHint" style="opacity:0">← drag to look around →</div>
+      <div id="theatre3dContainer">
+        <div class="ss-canvas-pill" id="canvasHintPill">Hover seat to preview · Drag to rotate</div>
+        <div id="viewerLoader"><div class="loader-ring"></div></div>
+      </div>
 
       <div class="ss-view-info">
-        <div class="ss-view-seat-label" id="viewSeatLabel" style="display:none">
-          Viewing from <strong id="viewSeatId">—</strong> · <strong id="viewCatLabel">—</strong>
+        <div class="ss-view-seat-label" id="viewSeatLabel">
+          Previewing <strong id="viewSeatId">Center Best</strong> · <strong id="viewCatLabel">3D Theatre</strong>
         </div>
+
+        <div class="ss-metrics-row">
+          <div class="ss-metric-box">
+            <span class="ss-metric-val" id="metricDist">—</span>
+            <span class="ss-metric-lbl">Screen Dist</span>
+          </div>
+          <div class="ss-metric-box">
+            <span class="ss-metric-val" id="metricAngle">—</span>
+            <span class="ss-metric-lbl">Center Angle</span>
+          </div>
+          <div class="ss-metric-box">
+            <span class="ss-metric-val" id="metricScore">—</span>
+            <span class="ss-metric-lbl">View Score</span>
+          </div>
+        </div>
+
+        <button type="button" class="ss-expand-btn" id="openFullViewBtn">
+          ⛶ Open Full-Window 3-Side View
+        </button>
       </div>
 
-      <!-- Pricing -->
-      <div class="ss-pricing" id="pricingPanel">
-        <!-- filled by JS -->
-      </div>
+      <div class="ss-pricing" id="pricingPanel"></div>
     </div>
 
   </div>
 
-  <!-- BOTTOM BAR -->
+  <!-- STICKY BOTTOM BAR -->
   <div id="seatBar">
     <div class="sbar-seats" id="sbarSeats"></div>
     <div class="sbar-total">
       <span>Total</span>
       <strong id="sbarTotal">₹0</strong>
     </div>
-    <button class="sbar-btn" id="proceedBtn" disabled>Proceed →</button>
+    <button type="button" class="sbar-preview-btn" id="barFullViewBtn">🎥 3-Side 3D View</button>
+    <button type="button" class="sbar-btn" id="proceedBtn" disabled>Proceed →</button>
   </div>
+
+  <!-- FULL-WINDOW 3-SIDE 3D MODAL DIALOG -->
+  <dialog id="fullViewDialog" aria-labelledby="fvDialogTitle">
+    <div class="fv-header">
+      <div class="fv-brand">
+        <span class="ss-logo">Spot<span>On.</span></span>
+        <div>
+          <h1 id="fvDialogTitle">Theatre 3D Preview</h1>
+          <div class="fv-sub" id="fvMetaSub">—</div>
+        </div>
+      </div>
+
+      <div class="fv-tablist" role="tablist" aria-label="Full window view layout">
+        <button type="button" class="fv-tab" role="tab" aria-selected="true" data-fv-mode="all">⊞ All 3 Views</button>
+        <button type="button" class="fv-tab" role="tab" aria-selected="false" data-fv-mode="aerial">1. Aerial View</button>
+        <button type="button" class="fv-tab" role="tab" aria-selected="false" data-fv-mode="seat">2. Seat View (180°)</button>
+        <button type="button" class="fv-tab" role="tab" aria-selected="false" data-fv-mode="total">3. Total Theatre</button>
+      </div>
+
+      <div class="fv-actions">
+        <label class="fv-auto-toggle" title="Automatically show 3-view window when selecting a seat">
+          <input type="checkbox" id="autoOpenToggle" checked/>
+          <span>Auto-open</span>
+        </label>
+        <form method="dialog" style="margin:0">
+          <button type="submit" value="edit" class="fv-btn-secondary">← Edit Seats</button>
+        </form>
+        <button type="button" class="fv-btn-primary" id="fvProceedBtn">Proceed →</button>
+      </div>
+    </div>
+
+    <div class="fv-seat-strip">
+      <div class="fv-seat-pills" id="fvSeatPills">
+        <span class="fv-strip-label">Previewing:</span>
+      </div>
+      <div class="fv-telemetry" id="fvTelemetry">
+        <span id="fvTeleText">Select any seat to inspect angles</span>
+        <span class="fv-score-badge" id="fvScoreBadge">—</span>
+      </div>
+    </div>
+
+    <div class="fv-stage" id="fvCanvasHost">
+      <div class="fv-grid" id="fvGrid" data-layout="multi">
+
+        <!-- VIEW 2 (HERO TOP): SEAT VIEW (180°) -->
+        <div class="fv-pane" id="paneSeat" data-view="seat">
+          <div class="fv-pane-top">
+            <span class="fv-pane-badge"><span class="fv-pane-num">2</span> Seat View (180° Screen Perspective)</span>
+            <div class="fv-pane-controls">
+              <button type="button" class="fv-mini-btn" data-reset="seat">↺ Reset</button>
+              <button type="button" class="fv-mini-btn" data-solo="seat">⛶ Focus</button>
+            </div>
+          </div>
+          <div class="fv-pane-bottom">
+            <span>Drag left/right for 180° look · Up/down to tilt</span>
+            <span id="fvSeatCornerLabel">—</span>
+          </div>
+        </div>
+
+        <!-- VIEW 1 (BOTTOM LEFT): AERIAL VIEW -->
+        <div class="fv-pane" id="paneAerial" data-view="aerial">
+          <div class="fv-pane-top">
+            <span class="fv-pane-badge"><span class="fv-pane-num">1</span> Aerial View (Overhead Layout)</span>
+            <div class="fv-pane-controls">
+              <button type="button" class="fv-mini-btn" data-reset="aerial">↺ Reset</button>
+              <button type="button" class="fv-mini-btn" data-solo="aerial">⛶ Focus</button>
+            </div>
+          </div>
+          <div class="fv-pane-bottom">
+            <span>Drag to orbit overhead · Scroll to zoom</span>
+            <span>Top-down seating map</span>
+          </div>
+        </div>
+
+        <!-- VIEW 3 (BOTTOM RIGHT): TOTAL VIEW OF THE THEATRE -->
+        <div class="fv-pane" id="paneTotal" data-view="total">
+          <div class="fv-pane-top">
+            <span class="fv-pane-badge"><span class="fv-pane-num">3</span> Total View of the Theatre</span>
+            <div class="fv-pane-controls">
+              <button type="button" class="fv-mini-btn" data-reset="total">↺ Reset</button>
+              <button type="button" class="fv-mini-btn" data-solo="total">⛶ Focus</button>
+            </div>
+          </div>
+          <div class="fv-pane-bottom">
+            <span>Drag to rotate around hall · Scroll to zoom</span>
+            <span>Full auditorium architecture</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </dialog>
 
 <script type="module">
 /* ============================================================
-   SPOTON SEAT SELECTION — BMS STYLE + 3D THEATRE VIEWER
+   SPOTON SEAT SELECTION — BMS STYLE + 3-ANGLE FULL 3D PREVIEW
    ============================================================ */
-import { Theatre3DViewer, CAT_COLOR, CAT_LABEL } from './js/theatre3d.js';
+import {
+  Theatre3DViewer,
+  FullWindowTheatreViewer,
+  computeSeatMetrics,
+  CAT_COLOR
+} from './js/theatre3d.js';
 
 /* --- Socket.IO --- */
 (function() {
@@ -531,7 +1252,7 @@ import { Theatre3DViewer, CAT_COLOR, CAT_LABEL } from './js/theatre3d.js';
   window._socket = io(base);
 })();
 
-/* --- API base --- */
+/* --- API base & Auth --- */
 function getApi() {
   const o = window.location.origin;
   if (o.includes('.devtunnels.ms')) return o + '/api';
@@ -539,24 +1260,116 @@ function getApi() {
   return o + '/api';
 }
 const API = getApi();
-const token = localStorage.getItem('token');
-if (!token) location.href = 'login.html';
 
-/* --- State --- */
+function isTokenExpired(jwtToken) {
+  try {
+    const part   = jwtToken.split('.')[1];
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const data   = JSON.parse(atob(base64));
+    return typeof data.exp === 'number' && data.exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+}
+
+function getToken() {
+  const t = localStorage.getItem('token');
+  if (!t || isTokenExpired(t)) {
+    localStorage.removeItem('token');
+    return null;
+  }
+  return t;
+}
+
+function redirectToLogin() {
+  const next = 'seatselection.html' + (location.search || '');
+  location.replace(`login.html?next=${encodeURIComponent(next)}`);
+  throw new Error('Redirecting to login');
+}
+
+if (!getToken()) {
+  redirectToLogin();
+}
+
+/* Silent token refresh when < 4h remain */
+(async function maybeRefreshToken() {
+  try {
+    const cur = getToken();
+    if (!cur) return;
+    const p = JSON.parse(atob(cur.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (p.exp && (p.exp * 1000 - Date.now()) < 4 * 60 * 60 * 1000) {
+      const r = await fetch(`${API}/auth/refresh`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + cur }
+      });
+      if (r.ok) {
+        const d = await r.json();
+        if (d.token) {
+          localStorage.setItem('token', d.token);
+          window._socket.emit('authenticate', d.token);
+        }
+      }
+    }
+  } catch { /* ignore */ }
+})();
+
+/* --- Booking State (URL params override for Multiplayer shared links) --- */
+const urlParams = new URLSearchParams(location.search);
+if (urlParams.get('movie') && urlParams.get('venue') && urlParams.get('screen') && urlParams.get('date') && urlParams.get('time')) {
+  localStorage.setItem('selectedMovie', urlParams.get('movie'));
+  localStorage.setItem('selectedVenue', JSON.stringify({
+    name: urlParams.get('venue'),
+    location: urlParams.get('loc') || '',
+    image: urlParams.get('img') || 'assets/default-venue.png'
+  }));
+  localStorage.setItem('selectedScreen', urlParams.get('screen'));
+  localStorage.setItem('selectedDate', urlParams.get('date'));
+  localStorage.setItem('selectedTime', urlParams.get('time'));
+}
+
 const movie  = localStorage.getItem('selectedMovie') || '';
 const venue  = JSON.parse(localStorage.getItem('selectedVenue') || '{}');
 const screen = localStorage.getItem('selectedScreen') || '';
 const date   = localStorage.getItem('selectedDate') || '';
 const time   = localStorage.getItem('selectedTime') || '';
 
-if (!movie || !venue.name || !screen || !date || !time) location.href = 'venues.html';
+if (!movie || !venue.name || !screen || !date || !time) {
+  location.replace('venues.html');
+  throw new Error('Missing show context');
+}
 
 const showId = `${movie} | ${venue.name} | ${screen} | ${date} | ${time}`;
 
-let seatConfig    = {};
-let selectedSeats = []; // [{seat, category, price, rowIdx, colIdx}]
-let bookedSet     = new Set();
-let lockedSet     = new Set();
+function joinShowSocketRooms() {
+  const tok = getToken();
+  if (tok) window._socket.emit('authenticate', tok);
+  window._socket.emit('joinShow', showId);
+  if (roomId) window._socket.emit('joinGroup', { roomId, name: currentUserObj.name || 'Friend' });
+}
+
+const currentUserObj = (() => {
+  try {
+    const t = getToken();
+    return t ? JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) : { name: 'Guest' };
+  }
+  catch { return { name: 'Guest' }; }
+})();
+
+let seatConfig        = {};
+let selectedSeats     = []; // [{seat, row, category, price, rowIdx, colIdx}]
+let pendingSeats      = new Set(); // guards rapid double-click lock/unlock races
+let bookedSet         = new Set();
+let lockedSet         = new Set();
+let recommendedSet    = new Set();
+let showSweetSpots    = false;
+let friendMap         = new Map(); // seatId -> friendName
+let roomId            = urlParams.get('room') || '';
+let activePreviewSeat = null; // {seat, row, num, rowIdx, colIdx, category}
+let isProceeding      = false;
+let serverLockExpMs   = null;
+
+window._socket.on('connect', joinShowSocketRooms);
+if (window._socket.connected) joinShowSocketRooms();
 
 /* --- Breadcrumb --- */
 document.getElementById('bc-movie').textContent  = movie;
@@ -564,64 +1377,300 @@ document.getElementById('bc-venue').textContent  = venue.name || '';
 document.getElementById('bc-screen').textContent = screen;
 document.getElementById('bc-date').textContent   = date;
 document.getElementById('bc-time').textContent   = time;
+document.getElementById('fvDialogTitle').textContent = `${movie} — 3D Theatre View`;
+document.getElementById('fvMetaSub').textContent     = `${venue.name} · ${screen} · ${date} · ${time}`;
 
 /* ============================================================
-   3D THEATRE VIEWER SETUP
+   3D VIEWERS (COMPACT SIDEBAR + FULL-WINDOW 3-ANGLE MODAL)
    ============================================================ */
-let viewer = null;
-let viewerReady = false;
+let compactViewer = null;
+let fullViewer    = null;
+let autoOpenFull  = true;
 
-/* Category label map (matches CAT_LABEL from theatre3d.js) */
 const catLabels = { VIP: '👑 VIP', Premium: '💎 Premium', Normal: '🎬 Normal' };
+const fullDialog = document.getElementById('fullViewDialog');
+const fvGrid     = document.getElementById('fvGrid');
 
-function initViewer(totalRows, seatsPerRow) {
-  const loader  = document.getElementById('viewerLoader');
+function defaultPreviewSeat() {
+  const rows = seatConfig.rows || ['A', 'B', 'C', 'D', 'E'];
+  const perRow = seatConfig.seatsPerRow || 8;
+  const rIdx = Math.floor(rows.length / 2);
+  const cIdx = Math.floor(perRow / 2);
+  const row  = rows[rIdx] || 'C';
+  const cat  = (seatConfig.rowToCategory || {})[row] || 'Normal';
+  return { seat: `${row}${cIdx + 1}`, row, num: cIdx + 1, rowIdx: rIdx, colIdx: cIdx, category: cat };
+}
+
+function initViewers() {
+  if (compactViewer && fullViewer) {
+    syncAllViewers(activePreviewSeat || defaultPreviewSeat());
+    return;
+  }
+
+  const loader = document.getElementById('viewerLoader');
   loader.classList.add('show');
 
-  /* Small delay to let the browser paint the spinner first */
+  const opts = {
+    rows:          seatConfig.rows || ['A', 'B', 'C', 'D', 'E'],
+    seatsPerRow:   seatConfig.seatsPerRow || 8,
+    rowToCategory: seatConfig.rowToCategory || {},
+    screenTags:    seatConfig.screenTags || ['Dolby'],
+    movieTitle:    movie,
+    venueName:     venue.name || 'SpotOn',
+    screenName:    screen,
+  };
+
   setTimeout(() => {
     try {
-      viewer = new Theatre3DViewer('theatre3dContainer', { totalRows, seatsPerRow });
-      viewerReady = true;
-    } catch (e) {
-      console.error('3D viewer init failed:', e);
+      compactViewer = new Theatre3DViewer('theatre3dContainer', opts);
+      fullViewer    = new FullWindowTheatreViewer('fvCanvasHost', opts);
+      fullViewer.attachPanes({
+        aerial: document.getElementById('paneAerial'),
+        seat:   document.getElementById('paneSeat'),
+        total:  document.getElementById('paneTotal'),
+      });
+
+      activePreviewSeat = defaultPreviewSeat();
+      syncAllViewers(activePreviewSeat);
+    } catch (err) {
+      console.error('3D viewer init failed:', err);
+      document.getElementById('canvasHintPill').textContent = '3D preview unavailable in this browser';
     }
     loader.classList.remove('show');
-  }, 60);
+  }, 40);
+}
+
+function syncAllViewers(focusSeat) {
+  if (!focusSeat) focusSeat = activePreviewSeat || defaultPreviewSeat();
+  activePreviewSeat = focusSeat;
+
+  const statePayload = {
+    rows:           seatConfig.rows || [],
+    seatsPerRow:    seatConfig.seatsPerRow || 8,
+    rowToCategory:  seatConfig.rowToCategory || {},
+    screenTags:     seatConfig.screenTags || ['Dolby'],
+    bookedSet,
+    lockedSet,
+    selectedSeats,
+    hoveredSeatId:  focusSeat.seat,
+    focusSeat,
+    recommendedSet: showSweetSpots ? recommendedSet : new Set(),
+    friendMap,
+  };
+
+  if (compactViewer) {
+    compactViewer.setState(statePayload);
+    compactViewer.setSeat(focusSeat.rowIdx, focusSeat.colIdx);
+  }
+  if (fullViewer) {
+    fullViewer.setState(statePayload);
+  }
+
+  updatePreviewTelemetry(focusSeat);
+  renderModalSeatStrip();
+}
+
+function updatePreviewTelemetry(seatInfo) {
+  const totalRows = (seatConfig.rows || []).length || 5;
+  const totalCols = seatConfig.seatsPerRow || 8;
+  const m = computeSeatMetrics(seatInfo.rowIdx, seatInfo.colIdx, totalRows, totalCols);
+
+  const colorHex = '#' + (CAT_COLOR[seatInfo.category] || CAT_COLOR.Normal).toString(16).padStart(6, '0');
+  document.getElementById('viewSeatId').textContent   = seatInfo.seat;
+  document.getElementById('viewCatLabel').textContent = catLabels[seatInfo.category] || seatInfo.category;
+
+  const badge = document.getElementById('viewBadge');
+  badge.textContent       = seatInfo.category || 'Live';
+  badge.style.borderColor = colorHex;
+  badge.style.color       = colorHex;
+
+  document.getElementById('metricDist').textContent  = `${m.distanceM}m`;
+  document.getElementById('metricAngle').textContent = m.sideText;
+  document.getElementById('metricScore').textContent = `${m.score}%`;
+
+  document.getElementById('fvTeleText').textContent =
+    `Seat ${seatInfo.seat} (${seatInfo.category}) · ${m.distanceM}m from screen · ${m.sideText} · +${m.elevDeg}° elevation`;
+  document.getElementById('fvScoreBadge').textContent = `${m.score}% · ${m.verdict}`;
+  document.getElementById('fvSeatCornerLabel').textContent = `Viewing from ${seatInfo.seat}`;
 }
 
 function showSeatView(seat, seatId) {
-  if (!viewerReady || !viewer) return;
+  const rows   = seatConfig.rows || [];
+  const rowIdx = Math.max(0, rows.indexOf(seat.row));
+  const colIdx = Math.max(0, (parseInt(seat.num, 10) - 1) || 0);
+  syncAllViewers({
+    seat:     seatId,
+    row:      seat.row,
+    num:      seat.num,
+    rowIdx,
+    colIdx,
+    category: seat.category,
+  });
+}
 
-  const overlay  = document.getElementById('viewerOverlay');
-  const viewInfo = document.getElementById('viewSeatLabel');
-  const viewBadge= document.getElementById('viewBadge');
-  const dragHint = document.getElementById('dragHint');
+/* --- Compact sidebar tabs --- */
+document.querySelectorAll('.ss-mini-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.ss-mini-tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
+    if (compactViewer) compactViewer.setMode(tab.dataset.miniMode);
+  });
+});
 
-  /* Hide placeholder overlay once first seat is previewed */
-  overlay.classList.add('hidden');
-  viewInfo.style.display = 'block';
+/* --- Full-window modal layout controller --- */
+let currentFvMode = 'all';
 
-  const rows      = seatConfig.rows        || [];
-  const totalRows = rows.length            || 5;
-  const totalCols = seatConfig.seatsPerRow || 8;
-  const rowIdx    = rows.indexOf(seat.row);
-  const colIdx    = (parseInt(seat.num) - 1) || 0;
+function setFullLayoutMode(mode) {
+  currentFvMode = mode;
+  document.querySelectorAll('.fv-tab').forEach(tab => {
+    tab.setAttribute('aria-selected', String(tab.dataset.fvMode === mode));
+  });
 
-  viewer.setSeat(rowIdx < 0 ? 0 : rowIdx, colIdx, totalRows, totalCols, seat.category);
+  const panes = {
+    aerial: document.getElementById('paneAerial'),
+    seat:   document.getElementById('paneSeat'),
+    total:  document.getElementById('paneTotal'),
+  };
 
-  /* Update info labels */
-  document.getElementById('viewSeatId').textContent   = seatId;
-  document.getElementById('viewCatLabel').textContent = catLabels[seat.category] || seat.category;
+  if (mode === 'all') {
+    fvGrid.dataset.layout = 'multi';
+    Object.values(panes).forEach(p => p.classList.remove('fv-hidden'));
+  } else {
+    fvGrid.dataset.layout = 'solo';
+    Object.entries(panes).forEach(([k, p]) => {
+      p.classList.toggle('fv-hidden', k !== mode);
+    });
+  }
 
-  const color = '#' + (CAT_COLOR[seat.category] || CAT_COLOR.Normal).toString(16).padStart(6, '0');
-  viewBadge.textContent       = seat.category || '';
-  viewBadge.style.borderColor = color;
-  viewBadge.style.color       = color;
+  document.querySelectorAll('[data-solo]').forEach(btn => {
+    const view = btn.dataset.solo;
+    btn.textContent = mode === view ? '⊞ All 3 Views' : '⛶ Focus';
+  });
 
-  /* Show drag hint briefly */
-  dragHint.style.opacity = '1';
-  setTimeout(() => { dragHint.style.opacity = '0'; }, 2500);
+  if (fullViewer) requestAnimationFrame(() => fullViewer.resize());
+}
+
+document.querySelectorAll('.fv-tab').forEach(tab => {
+  tab.addEventListener('click', () => setFullLayoutMode(tab.dataset.fvMode));
+});
+
+/* Arrow key support inside tablists (follows tabs pattern) */
+document.querySelectorAll('[role="tablist"]').forEach(list => {
+  list.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const tabs = [...list.querySelectorAll('[role="tab"]')];
+    const idx  = tabs.indexOf(document.activeElement);
+    if (idx < 0) return;
+    const next = e.key === 'ArrowRight'
+      ? tabs[(idx + 1) % tabs.length]
+      : tabs[(idx - 1 + tabs.length) % tabs.length];
+    next.focus();
+    next.click();
+  });
+});
+
+document.querySelectorAll('[data-reset]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (fullViewer) fullViewer.resetCamera(btn.dataset.reset);
+  });
+});
+
+document.querySelectorAll('[data-solo]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const target = btn.dataset.solo;
+    setFullLayoutMode(currentFvMode === target ? 'all' : target);
+  });
+});
+
+document.getElementById('autoOpenToggle').addEventListener('change', e => {
+  autoOpenFull = e.target.checked;
+});
+
+function openFullViewModal(focusSeat) {
+  if (!fullDialog) return;
+  if (focusSeat) syncAllViewers(focusSeat);
+  else if (selectedSeats.length > 0) {
+    const last = selectedSeats[selectedSeats.length - 1];
+    syncAllViewers({
+      seat:     last.seat,
+      row:      last.row || last.seat.replace(/[0-9]+$/, ''),
+      num:      last.colIdx + 1,
+      rowIdx:   last.rowIdx,
+      colIdx:   last.colIdx,
+      category: last.category,
+    });
+  } else {
+    syncAllViewers(activePreviewSeat || defaultPreviewSeat());
+  }
+
+  if (!fullDialog.open) {
+    fullDialog.showModal();
+  }
+  setFullLayoutMode('all');
+  if (compactViewer) compactViewer.pause();
+  if (fullViewer)    fullViewer.resume();
+}
+
+fullDialog.addEventListener('close', () => {
+  fullDialog.returnValue = '';
+  if (fullViewer)    fullViewer.pause();
+  if (compactViewer) compactViewer.resume();
+});
+
+document.getElementById('openFullViewBtn').addEventListener('click', () => openFullViewModal());
+document.getElementById('barFullViewBtn').addEventListener('click', () => openFullViewModal());
+
+function renderModalSeatStrip() {
+  const wrap = document.getElementById('fvSeatPills');
+  const sum  = selectedSeats.reduce((acc, s) => acc + Number(s.price), 0);
+  const fvProceed = document.getElementById('fvProceedBtn');
+  fvProceed.disabled    = selectedSeats.length === 0;
+  fvProceed.textContent = selectedSeats.length > 0 ? `Proceed (₹${sum}) →` : 'Proceed →';
+
+  if (selectedSeats.length === 0) {
+    wrap.innerHTML = `<span class="fv-strip-label">Previewing:</span>
+      <span class="fv-seat-pill" aria-current="true">${activePreviewSeat ? activePreviewSeat.seat : 'Center'} (Preview)</span>`;
+    return;
+  }
+
+  wrap.innerHTML = `<span class="fv-strip-label">Selected (${selectedSeats.length}):</span>` +
+    selectedSeats.map(s => {
+      const isCurrent = activePreviewSeat && activePreviewSeat.seat === s.seat;
+      return `
+        <button type="button" class="fv-seat-pill" data-focus-seat="${s.seat}" aria-current="${isCurrent}">
+          <span>${s.seat} · ₹${s.price}</span>
+          <span class="fv-pill-remove" data-remove-seat="${s.seat}" title="Remove seat ${s.seat}">✕</span>
+        </button>
+      `;
+    }).join('');
+
+  wrap.querySelectorAll('[data-focus-seat]').forEach(pill => {
+    pill.addEventListener('click', e => {
+      const rem = e.target.closest('[data-remove-seat]');
+      const seatId = pill.dataset.focusSeat;
+      if (rem) {
+        e.stopPropagation();
+        const seatBtn = document.querySelector(`.ss-seat[data-seat="${seatId}"]`);
+        const sel = selectedSeats.find(x => x.seat === seatId);
+        if (seatBtn && sel) {
+          toggleSeat(seatBtn, sel.seat, sel.seat.replace(/[0-9]+$/, ''), sel.colIdx + 1, sel.rowIdx, sel.category, sel.price, false);
+        }
+        return;
+      }
+      const sel = selectedSeats.find(x => x.seat === seatId);
+      if (sel) {
+        syncAllViewers({
+          seat:     sel.seat,
+          row:      sel.seat.replace(/[0-9]+$/, ''),
+          num:      sel.colIdx + 1,
+          rowIdx:   sel.rowIdx,
+          colIdx:   sel.colIdx,
+          category: sel.category,
+        });
+      }
+    });
+  });
 }
 
 /* ============================================================
@@ -630,20 +1679,44 @@ function showSeatView(seat, seatId) {
 async function loadSeats() {
   try {
     const encoded = encodeURIComponent(showId);
-    const res     = await fetch(`${API}/seats/${encoded}`);
+    const curTok  = getToken();
+    const res     = await fetch(`${API}/seats/${encoded}`, {
+      headers: curTok ? { Authorization: 'Bearer ' + curTok } : {}
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data    = await res.json();
 
     bookedSet  = new Set(data.booked || []);
     lockedSet  = new Set((data.locked || []).filter(s => !bookedSet.has(s)));
     seatConfig = data.seatConfig || {};
+    serverLockExpMs = data.myLockExpiresAt || null;
 
-    renderSeats(data.seats || []);
+    /* Restore seats locked by this same user on reload */
+    const myLocked = Array.isArray(data.myLocked) ? data.myLocked : [];
+    const rows     = seatConfig.rows || [];
+    const rowCat   = seatConfig.rowToCategory || {};
+    const prices   = seatConfig.prices || {};
+    if (myLocked.length > 0 && selectedSeats.length === 0) {
+      myLocked.forEach(seatId => {
+        if (bookedSet.has(seatId)) return;
+        const m = String(seatId).match(/^([A-Za-z]+)(\d+)$/);
+        if (!m) return;
+        const row = m[1], num = Number(m[2]);
+        const rowIdx = Math.max(0, rows.indexOf(row));
+        const cat = rowCat[row] || 'Normal';
+        selectedSeats.push({
+          seat: seatId, row, category: cat,
+          price: prices[cat] || 0, rowIdx, colIdx: num - 1
+        });
+      });
+    }
+
+    computeRecommendedSet();
+    renderSeats();
     renderPricing();
-
-    /* Init 3D viewer now that we know dimensions */
-    const rows   = seatConfig.rows        || [];
-    const perRow = seatConfig.seatsPerRow || 8;
-    initViewer(rows.length || 8, perRow);
+    updateBar();
+    initViewers();
+    if (roomId) activateGroupRoom(roomId);
   } catch (err) {
     document.getElementById('seatRows').innerHTML =
       `<div style="color:#F84464;text-align:center;padding:2rem">Failed to load seats. Please try again.</div>`;
@@ -651,11 +1724,29 @@ async function loadSeats() {
   }
 }
 
-function renderSeats(allSeats) {
-  const rows      = seatConfig.rows        || [];
-  const perRow    = seatConfig.seatsPerRow || 8;
+function computeRecommendedSet() {
+  recommendedSet = new Set();
+  const rows   = seatConfig.rows || [];
+  const perRow = seatConfig.seatsPerRow || 8;
+  const scored = [];
+
+  rows.forEach((row, rIdx) => {
+    for (let i = 1; i <= perRow; i++) {
+      const seatId = `${row}${i}`;
+      if (bookedSet.has(seatId) || lockedSet.has(seatId)) continue;
+      const m = computeSeatMetrics(rIdx, i - 1, rows.length, perRow);
+      if (m.score >= 89) scored.push({ seatId, score: m.score });
+    }
+  });
+  scored.sort((a, b) => b.score - a.score);
+  scored.slice(0, 8).forEach(x => recommendedSet.add(x.seatId));
+}
+
+function renderSeats() {
+  const rows      = seatConfig.rows          || [];
+  const perRow    = seatConfig.seatsPerRow   || 8;
   const rowCat    = seatConfig.rowToCategory || {};
-  const prices    = seatConfig.prices       || {};
+  const prices    = seatConfig.prices        || {};
   const container = document.getElementById('seatRows');
   container.innerHTML = '';
 
@@ -665,10 +1756,9 @@ function renderSeats(allSeats) {
     const category = rowCat[row] || 'Normal';
     const cssClass = `available-${category.toLowerCase()}`;
 
-    /* Category separator label */
     if (rowIdx === 0 || rowCat[rows[rowIdx]] !== rowCat[rows[rowIdx - 1]]) {
       const sep = document.createElement('div');
-      sep.style.cssText = 'font-size:0.7rem;font-weight:700;color:#AAA9B2;letter-spacing:0.1em;text-transform:uppercase;margin:0.6rem 0 0.2rem;width:100%;text-align:center;';
+      sep.style.cssText = 'font-size:0.72rem;font-weight:800;color:#AAA9B2;letter-spacing:0.1em;text-transform:uppercase;margin:0.65rem 0 0.2rem;width:100%;text-align:center;';
       const clr = catColors[category] || '#AAA9B2';
       sep.innerHTML = `<span style="color:${clr}">${catLabels[category] || category}</span> · ₹${prices[category] || '—'}`;
       container.appendChild(sep);
@@ -677,20 +1767,17 @@ function renderSeats(allSeats) {
     const rowEl = document.createElement('div');
     rowEl.className = 'ss-row';
 
-    /* Left row label */
     const labelL = document.createElement('div');
     labelL.className   = 'ss-row-label';
     labelL.textContent = row;
     rowEl.appendChild(labelL);
 
-    /* Seats wrapper */
     const seatsWrap = document.createElement('div');
     seatsWrap.className = 'ss-row-seats';
 
     const half = Math.floor(perRow / 2);
 
     for (let i = 1; i <= perRow; i++) {
-      /* Aisle gap in centre */
       if (i === half + 1) {
         const gap = document.createElement('div');
         gap.className = 'ss-row-gap';
@@ -698,32 +1785,46 @@ function renderSeats(allSeats) {
       }
 
       const seatId = `${row}${i}`;
-      const btn    = document.createElement('div');
-      btn.className      = 'ss-seat';
-      btn.dataset.seat   = seatId;
-      btn.dataset.row    = row;
-      btn.dataset.num    = i;
-      btn.dataset.rowIdx = rowIdx;
-      btn.dataset.colIdx = i - 1;
+      const btn    = document.createElement('button');
+      btn.type             = 'button';
+      btn.className        = 'ss-seat';
+      btn.textContent      = String(i);
+      btn.dataset.seat     = seatId;
+      btn.dataset.row      = row;
+      btn.dataset.num      = i;
+      btn.dataset.rowIdx   = rowIdx;
+      btn.dataset.colIdx   = i - 1;
       btn.dataset.category = category;
       btn.dataset.price    = prices[category] || 0;
       btn.title            = `${seatId} · ${category} · ₹${prices[category] || 0}`;
+      btn.setAttribute('aria-label', `Seat ${seatId}, ${category}, ₹${prices[category] || 0}`);
 
+      const isMine = selectedSeats.some(s => s.seat === seatId);
       if (bookedSet.has(seatId)) {
         btn.classList.add('booked');
+        btn.disabled = true;
+      } else if (isMine) {
+        btn.classList.add('selected');
       } else if (lockedSet.has(seatId)) {
         btn.classList.add('locked');
+        btn.disabled = true;
       } else {
         btn.classList.add(cssClass);
+        if (showSweetSpots && recommendedSet.has(seatId)) btn.classList.add('recommended');
+      }
+      if (friendMap.has(seatId)) btn.classList.add('friend-pick');
 
-        /* Hover → 3D preview */
+      /* Attach interactive handlers for every non-booked seat so real-time unlocks become clickable immediately */
+      if (!bookedSet.has(seatId)) {
         btn.addEventListener('mouseenter', () => {
+          if (btn.disabled || btn.classList.contains('locked') || btn.classList.contains('booked')) return;
           showSeatView({ row, num: i, category }, seatId);
+          if (roomId) window._socket.emit('groupHover', { roomId, seat: seatId, name: currentUserObj.name || 'Friend' });
         });
 
-        /* Click → select / deselect */
         btn.addEventListener('click', () => {
-          toggleSeat(btn, seatId, row, i, rowIdx, category, prices[category] || 0);
+          if (btn.disabled || btn.classList.contains('locked') || btn.classList.contains('booked')) return;
+          toggleSeat(btn, seatId, row, i, rowIdx, category, prices[category] || 0, true);
         });
       }
 
@@ -732,7 +1833,6 @@ function renderSeats(allSeats) {
 
     rowEl.appendChild(seatsWrap);
 
-    /* Right row label */
     const labelR = document.createElement('div');
     labelR.className   = 'ss-row-label';
     labelR.textContent = row;
@@ -745,7 +1845,7 @@ function renderSeats(allSeats) {
 function renderPricing() {
   const prices    = seatConfig.prices || {};
   const catColors = { VIP: '#D4AF37', Premium: '#8B5CF6', Normal: '#3DA84A' };
-  const panel  = document.getElementById('pricingPanel');
+  const panel     = document.getElementById('pricingPanel');
   panel.innerHTML = Object.entries(prices).map(([cat, price]) => `
     <div class="ss-price-row">
       <span><span class="ss-price-dot" style="background:${catColors[cat] || '#AAA9B2'}"></span>${catLabels[cat] || cat}</span>
@@ -755,60 +1855,129 @@ function renderPricing() {
 }
 
 /* ============================================================
-   SEAT SELECTION LOGIC
+   SEAT SELECTION LOGIC (existing API & lock flow preserved)
    ============================================================ */
-async function toggleSeat(btn, seatId, row, num, rowIdx, category, price) {
-  const alreadySelected = selectedSeats.find(s => s.seat === seatId);
+async function toggleSeat(btn, seatId, row, num, rowIdx, category, price, allowOpenModal = true) {
+  if (pendingSeats.has(seatId)) return;
+  pendingSeats.add(seatId);
+  try {
+    const alreadySelected = selectedSeats.find(s => s.seat === seatId);
 
-  if (alreadySelected) {
-    /* Deselect */
-    await unlockSeat(seatId);
-    selectedSeats = selectedSeats.filter(s => s.seat !== seatId);
-    btn.classList.remove('selected');
-    btn.classList.add(`available-${category.toLowerCase()}`);
-  } else {
+    if (alreadySelected) {
+      await unlockSeat(seatId);
+      selectedSeats = selectedSeats.filter(s => s.seat !== seatId);
+      btn.classList.remove('selected');
+      btn.classList.add(`available-${category.toLowerCase()}`);
+
+      const nextFocus = selectedSeats.length > 0
+        ? (() => {
+            const last = selectedSeats[selectedSeats.length - 1];
+            return {
+              seat:     last.seat,
+              row:      last.seat.replace(/[0-9]+$/, ''),
+              num:      last.colIdx + 1,
+              rowIdx:   last.rowIdx,
+              colIdx:   last.colIdx,
+              category: last.category,
+            };
+          })()
+        : { seat: seatId, row, num, rowIdx, colIdx: num - 1, category };
+
+      syncAllViewers(nextFocus);
+      updateBar();
+      if (roomId) {
+        window._socket.emit('groupSelect', {
+          roomId, seats: selectedSeats.map(s => s.seat), name: currentUserObj.name || 'Friend'
+        });
+      }
+      return;
+    }
+
     if (selectedSeats.length >= (seatConfig.maxSeats || 6)) {
       const warn = document.getElementById('maxWarn');
       warn.classList.add('show');
       setTimeout(() => warn.classList.remove('show'), 2500);
       return;
     }
-    /* Lock on server */
-    const ok = await lockSeat(seatId);
-    if (!ok) return;
-    selectedSeats.push({ seat: seatId, category, price, rowIdx, colIdx: num - 1 });
+
+    const lockRes = await lockSeat(seatId);
+    if (!lockRes.ok) {
+      if (window.showToast) window.showToast(lockRes.message || `Seat ${seatId} could not be locked`, 'warn');
+      if (lockRes.message === 'Seat unavailable') loadSeats();
+      return;
+    }
+
+    if (lockRes.expires) {
+      const expMs = new Date(lockRes.expires).getTime();
+      if (Number.isFinite(expMs)) timerSeconds = Math.max(30, Math.round((expMs - Date.now()) / 1000));
+    }
+
+    const entry = { seat: seatId, row, category, price, rowIdx, colIdx: num - 1 };
+    selectedSeats.push(entry);
     btn.classList.remove(`available-${category.toLowerCase()}`);
     btn.classList.add('selected');
-  }
 
-  /* Update 3D view to show selected seat's perspective */
-  showSeatView({ row, num, category }, seatId);
-  updateBar();
+    const focusObj = { seat: seatId, row, num, rowIdx, colIdx: num - 1, category };
+    syncAllViewers(focusObj);
+    updateBar();
+    if (roomId) {
+      window._socket.emit('groupSelect', {
+        roomId, seats: selectedSeats.map(s => s.seat), name: currentUserObj.name || 'Friend'
+      });
+    }
+
+    if (allowOpenModal && autoOpenFull) {
+      openFullViewModal(focusObj);
+    }
+  } finally {
+    pendingSeats.delete(seatId);
+  }
 }
 
 async function lockSeat(seatId) {
+  const curTok = getToken();
+  if (!curTok) {
+    redirectToLogin();
+    return { ok: false, message: 'Login session expired' };
+  }
   try {
     const res = await fetch(`${API}/seats/lock`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + token
+        Authorization: 'Bearer ' + curTok
       },
       body: JSON.stringify({ show: showId, seat: seatId })
     });
-    return res.ok;
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 || res.status === 403) {
+      if (window.showToast) window.showToast('Session expired — please sign in again', 'error');
+      localStorage.removeItem('token');
+      setTimeout(() => {
+        const next = 'seatselection.html' + (location.search || '');
+        location.replace(`login.html?next=${encodeURIComponent(next)}`);
+      }, 900);
+      return { ok: false, message: 'Login session expired' };
+    }
+    if (!res.ok) {
+      return { ok: false, message: data.message || 'Seat unavailable' };
+    }
+    return { ok: true, expires: data.expires };
   } catch {
-    return false;
+    return { ok: false, message: 'Could not reach server' };
   }
 }
 
-async function unlockSeat(seatId) {
+async function unlockSeat(seatId, useKeepalive = false) {
+  const curTok = getToken();
+  if (!curTok) return;
   try {
     await fetch(`${API}/seats/unlock`, {
       method: 'DELETE',
+      keepalive: useKeepalive,
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + token
+        Authorization: 'Bearer ' + curTok
       },
       body: JSON.stringify({ show: showId, seat: seatId })
     });
@@ -818,7 +1987,7 @@ async function unlockSeat(seatId) {
 }
 
 /* ============================================================
-   BOTTOM BAR
+   BOTTOM BAR & PROCEED FLOW
    ============================================================ */
 function updateBar() {
   const bar   = document.getElementById('seatBar');
@@ -829,25 +1998,247 @@ function updateBar() {
   const sum = selectedSeats.reduce((acc, s) => acc + Number(s.price), 0);
 
   chips.innerHTML = selectedSeats.map(s =>
-    `<span class="sbar-chip">${s.seat}</span>`
+    `<button type="button" class="sbar-chip" data-chip-seat="${s.seat}" title="Preview ${s.seat} in 3D">${s.seat}</button>`
   ).join('');
+
+  chips.querySelectorAll('[data-chip-seat]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const sel = selectedSeats.find(s => s.seat === chip.dataset.chipSeat);
+      if (!sel) return;
+      openFullViewModal({
+        seat:     sel.seat,
+        row:      sel.seat.replace(/[0-9]+$/, ''),
+        num:      sel.colIdx + 1,
+        rowIdx:   sel.rowIdx,
+        colIdx:   sel.colIdx,
+        category: sel.category,
+      });
+    });
+  });
 
   total.textContent = `₹${sum}`;
   btn.disabled      = selectedSeats.length === 0;
-
-  if (selectedSeats.length > 0) {
-    bar.classList.add('visible');
-  } else {
-    bar.classList.remove('visible');
-  }
+  bar.classList.toggle('visible', selectedSeats.length > 0);
 }
 
-/* Proceed → snacks */
-document.getElementById('proceedBtn').addEventListener('click', () => {
+function proceedToSnacks() {
+  if (selectedSeats.length === 0) return;
+  isProceeding = true;
   localStorage.setItem('selectedSeats', JSON.stringify(
     selectedSeats.map(s => ({ seat: s.seat, category: s.category, price: s.price }))
   ));
   location.href = 'snacks.html';
+}
+
+document.getElementById('proceedBtn').addEventListener('click', proceedToSnacks);
+document.getElementById('fvProceedBtn').addEventListener('click', proceedToSnacks);
+
+/* ============================================================
+   BEST SEAT FINDER, GROUP ROOM, COPY INVITE & WAITLIST
+   ============================================================ */
+document.getElementById('sweetSpotToggle').addEventListener('click', e => {
+  showSweetSpots = !showSweetSpots;
+  e.currentTarget.setAttribute('aria-pressed', String(showSweetSpots));
+  document.querySelectorAll('.ss-seat').forEach(btn => {
+    btn.classList.toggle('recommended', showSweetSpots && recommendedSet.has(btn.dataset.seat));
+  });
+  syncAllViewers(activePreviewSeat);
+});
+
+document.getElementById('autoPickBtn').addEventListener('click', async () => {
+  const count = Number(document.getElementById('bestSeatCount').value || 2);
+  const rows  = seatConfig.rows || [];
+  const perRow = seatConfig.seatsPerRow || 8;
+  const rowCat = seatConfig.rowToCategory || {};
+  const prices = seatConfig.prices || {};
+
+  if (selectedSeats.length + count > (seatConfig.maxSeats || 6)) {
+    if (window.showToast) window.showToast(`Deselect some seats first (max ${seatConfig.maxSeats || 6})`, 'warn');
+    return;
+  }
+
+  const splitIdx = Math.floor(perRow / 2);
+  let bestRun = null;
+
+  rows.forEach((row, rIdx) => {
+    for (let start = 1; start <= perRow - count + 1; start++) {
+      /* Prefer staying on the same side of the center aisle when count <= half */
+      const end = start + count - 1;
+      const crossesAisle = count <= splitIdx && start <= splitIdx && end > splitIdx;
+      let valid = true;
+      let totalScore = 0;
+      const run = [];
+
+      for (let c = start; c <= end; c++) {
+        const sId = `${row}${c}`;
+        if (bookedSet.has(sId) || lockedSet.has(sId) || selectedSeats.some(x => x.seat === sId)) {
+          valid = false;
+          break;
+        }
+        const m = computeSeatMetrics(rIdx, c - 1, rows.length, perRow);
+        totalScore += m.score;
+        run.push({ seat: sId, row, num: c, rowIdx: rIdx, colIdx: c - 1, category: rowCat[row] || 'Normal' });
+      }
+      if (!valid) continue;
+      const avg = totalScore / count - (crossesAisle ? 6 : 0);
+      if (!bestRun || avg > bestRun.avg) bestRun = { avg, run };
+    }
+  });
+
+  if (!bestRun) {
+    if (window.showToast) window.showToast(`No ${count} contiguous available seats found`, 'warn');
+    return;
+  }
+
+  let lastFocus = null;
+  for (const s of bestRun.run) {
+    const btn = document.querySelector(`.ss-seat[data-seat="${s.seat}"]`);
+    if (!btn) continue;
+    const price = prices[s.category] || 0;
+    await toggleSeat(btn, s.seat, s.row, s.num, s.rowIdx, s.category, price, false);
+    lastFocus = s;
+  }
+  if (lastFocus) {
+    if (window.showToast) window.showToast(`✨ Locked best ${count} seats (${bestRun.run.map(x => x.seat).join(', ')})`, 'success');
+    openFullViewModal(lastFocus);
+  }
+});
+
+function activateGroupRoom(id) {
+  roomId = id;
+  const bar = document.getElementById('groupBar');
+  const inp = document.getElementById('groupInviteLink');
+  const shareUrl = new URL(location.href);
+  shareUrl.searchParams.set('room', id);
+  shareUrl.searchParams.set('movie', movie);
+  shareUrl.searchParams.set('venue', venue.name || '');
+  shareUrl.searchParams.set('loc', venue.location || '');
+  shareUrl.searchParams.set('img', venue.image || '');
+  shareUrl.searchParams.set('screen', screen);
+  shareUrl.searchParams.set('date', date);
+  shareUrl.searchParams.set('time', time);
+  history.replaceState(null, '', shareUrl.toString());
+  inp.value = shareUrl.toString();
+  bar.classList.add('open');
+  window._socket.emit('joinGroup', { roomId: id, name: currentUserObj.name || 'Friend' });
+}
+
+document.getElementById('inviteGroupBtn').addEventListener('click', () => {
+  if (!roomId) {
+    roomId = 'SPOT-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+  }
+  activateGroupRoom(roomId);
+  if (window.showToast) window.showToast('Group room active — share link with friends!', 'info');
+});
+
+document.getElementById('waitlistBtn').addEventListener('click', async () => {
+  const curTok = getToken();
+  if (!curTok) { redirectToLogin(); return; }
+  try {
+    const r = await fetch(`${API}/waitlist`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + curTok },
+      body: JSON.stringify({ show: showId })
+    });
+    const d = await r.json();
+    if (window.showToast) window.showToast(d.message || 'Subscribed to seat alerts!', 'success');
+  } catch {
+    if (window.showToast) window.showToast('Could not subscribe right now', 'warn');
+  }
+});
+
+/* Copy button: native Invoker Commands with single-path fallback (per copy-button guide) */
+const copyTimers = new WeakMap();
+let lastCopyMessage = '';
+function reportCopy(button, ok) {
+  const tip = button.nextElementSibling;
+  clearTimeout(copyTimers.get(button));
+  button.removeAttribute('data-copied');
+  button.removeAttribute('data-failed');
+  let message = ok ? 'Copied' : 'Copy failed';
+  if (message === lastCopyMessage) message += '\u00A0';
+  lastCopyMessage = message;
+  tip.textContent = '';
+  void button.offsetWidth;
+  button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+  requestAnimationFrame(() => { tip.textContent = message; });
+  copyTimers.set(button, setTimeout(() => {
+    button.removeAttribute('data-copied');
+    button.removeAttribute('data-failed');
+    tip.textContent = '';
+  }, 2000));
+}
+async function handleCopyCommand(button, target) {
+  const text = target.matches('input, textarea') ? target.value : target.innerText.trim();
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    reportCopy(button, true);
+  } catch {
+    reportCopy(button, false);
+  }
+}
+if ('CommandEvent' in window) {
+  document.addEventListener('command', event => {
+    if (event.command.startsWith('--copy')) handleCopyCommand(event.source, event.target);
+  }, true);
+} else {
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented) return;
+    const button = event.target.closest('button[command^="--copy"]');
+    if (!button) return;
+    const target = document.getElementById(button.getAttribute('commandfor'));
+    if (target) handleCopyCommand(button, target);
+  });
+}
+
+/* Roving tabindex fallback for toolbar when native focusgroup is unsupported */
+if (!('focusGroup' in HTMLElement.prototype)) {
+  const bar = document.querySelector('.ss-toolbar');
+  if (bar) {
+    const items = [...bar.querySelectorAll('button, select')];
+    items.forEach((b, i) => (b.tabIndex = i ? -1 : 0));
+    bar.addEventListener('focusin', ({ target }) => {
+      if (items.includes(target)) items.forEach(b => (b.tabIndex = b === target ? 0 : -1));
+    });
+    bar.addEventListener('keydown', e => {
+      if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+      const idx = items.indexOf(document.activeElement);
+      if (idx < 0) return;
+      e.preventDefault();
+      const nextIdx = e.key === 'Home' ? 0
+        : e.key === 'End' ? items.length - 1
+        : e.key === 'ArrowRight' ? (idx + 1) % items.length
+        : (idx - 1 + items.length) % items.length;
+      items[nextIdx].focus();
+    });
+  }
+}
+
+/* Group room Socket.IO listeners */
+window._socket.on('groupPresence', ({ count }) => {
+  const b = document.getElementById('groupPresenceBadge');
+  if (b) b.textContent = `👥 ${count} ${count === 1 ? 'person' : 'friends'} in room`;
+});
+window._socket.on('peerHover', ({ seat, name }) => {
+  if (!seat) return;
+  friendMap.set(seat, name || 'Friend');
+  document.querySelectorAll('.ss-seat.friend-pick').forEach(el => {
+    if (el.dataset.seat !== seat) el.classList.remove('friend-pick');
+  });
+  const btn = document.querySelector(`.ss-seat[data-seat="${seat}"]`);
+  if (btn) btn.classList.add('friend-pick');
+  syncAllViewers(activePreviewSeat);
+});
+window._socket.on('peerSeats', ({ seats, name }) => {
+  friendMap.clear();
+  (seats || []).forEach(s => friendMap.set(s, name || 'Friend'));
+  document.querySelectorAll('.ss-seat.friend-pick').forEach(el => el.classList.remove('friend-pick'));
+  (seats || []).forEach(s => {
+    const btn = document.querySelector(`.ss-seat[data-seat="${s}"]`);
+    if (btn) btn.classList.add('friend-pick');
+  });
+  syncAllViewers(activePreviewSeat);
 });
 
 /* ============================================================
@@ -862,7 +2253,9 @@ window._socket.on('seatLocked', ({ show, seat }) => {
     const cat = btn.dataset.category;
     btn.classList.remove(`available-${cat.toLowerCase()}`);
     btn.classList.add('locked');
+    btn.disabled = true;
   }
+  syncAllViewers(activePreviewSeat);
 });
 
 window._socket.on('seatUnlocked', ({ show, seat }) => {
@@ -873,7 +2266,9 @@ window._socket.on('seatUnlocked', ({ show, seat }) => {
     const cat = btn.dataset.category;
     btn.classList.remove('locked');
     btn.classList.add(`available-${cat.toLowerCase()}`);
+    btn.disabled = false;
   }
+  syncAllViewers(activePreviewSeat);
 });
 
 window._socket.on('bookingCreated', ({ show, seat }) => {
@@ -882,30 +2277,53 @@ window._socket.on('bookingCreated', ({ show, seat }) => {
   const btn = document.querySelector(`[data-seat="${seat}"]`);
   if (btn) {
     btn.className = 'ss-seat booked';
+    btn.disabled  = true;
   }
+  syncAllViewers(activePreviewSeat);
 });
 
 /* ============================================================
-   SESSION TIMER (5 minutes)
+   SESSION TIMER (5 minutes, synced to server lock when resuming)
    ============================================================ */
-let timerSeconds = 5 * 60;
-const timerEl    = document.getElementById('sessionTimer');
-const timerDisp  = document.getElementById('timerDisplay');
+let timerSeconds   = 5 * 60;
+let timerInterval  = null;
+const timerEl      = document.getElementById('sessionTimer');
+const timerDisp    = document.getElementById('timerDisplay');
 
 function startTimer() {
+  if (serverLockExpMs && serverLockExpMs > Date.now()) {
+    timerSeconds = Math.max(5, Math.round((serverLockExpMs - Date.now()) / 1000));
+  } else {
+    timerSeconds = 5 * 60;
+  }
+  clearInterval(timerInterval);
+  timerEl.classList.remove('urgent');
   timerEl.style.display = 'flex';
-  const iv = setInterval(() => {
-    timerSeconds--;
-    const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
-    const s = String(timerSeconds % 60).padStart(2, '0');
+
+  const tick = async () => {
+    const m = String(Math.floor(Math.max(0, timerSeconds) / 60)).padStart(2, '0');
+    const s = String(Math.max(0, timerSeconds) % 60).padStart(2, '0');
     timerDisp.textContent = `${m}:${s}`;
     if (timerSeconds <= 60) timerEl.classList.add('urgent');
     if (timerSeconds <= 0) {
-      clearInterval(iv);
-      alert('⏰ Session expired. Your locked seats have been released.');
-      location.href = 'seatselection.html';
+      clearInterval(timerInterval);
+      const toRelease = [...selectedSeats];
+      selectedSeats = [];
+      await Promise.all(toRelease.map(sel => unlockSeat(sel.seat)));
+      updateBar();
+      if (fullDialog?.open) fullDialog.close();
+      if (window.showToast) {
+        window.showToast('⏰ Seat hold expired — released locked seats. Pick seats anytime.', 'warn', 5000);
+      }
+      await loadSeats();
+      startTimer();
+      return;
     }
-  }, 1000);
+    timerSeconds--;
+  };
+
+  tick();
+  timerInterval = setInterval(tick, 1000);
 }
 
 /* ============================================================
@@ -913,10 +2331,12 @@ function startTimer() {
    ============================================================ */
 loadSeats().then(() => { startTimer(); });
 
-/* Cleanup on tab/window close */
 window.addEventListener('beforeunload', () => {
-  selectedSeats.forEach(s => unlockSeat(s.seat));
-  if (viewer) viewer.destroy();
+  if (!isProceeding) {
+    selectedSeats.forEach(s => unlockSeat(s.seat, true));
+  }
+  if (compactViewer) compactViewer.destroy();
+  if (fullViewer)    fullViewer.destroy();
 });
 </script>
 

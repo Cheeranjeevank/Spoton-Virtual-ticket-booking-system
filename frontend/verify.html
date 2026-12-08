@@ -170,8 +170,19 @@
   </style>
 
   <script>
+    function isTokenValid(tok) {
+      try {
+        const p = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        return typeof p.exp !== "number" || p.exp * 1000 > Date.now();
+      } catch { return false; }
+    }
+
     const token = localStorage.getItem("token");
-    if (!token) location.href = "login.html";
+    if (!token || !isTokenValid(token)) {
+      localStorage.removeItem("token");
+      location.replace("login.html?next=verify.html");
+      throw new Error("Redirecting to login");
+    }
 
     // Dynamic API base
     function getApiBase() {
@@ -188,19 +199,34 @@
     const resultOverlay = document.getElementById("resultOverlay");
     const closeResult = document.getElementById("closeResult");
 
-    async function handleVerification(id) {
-      if (!id) return;
-      
+    let isVerifying = false;
+    let html5QrcodeScanner = null;
+
+    function escV(str) {
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    async function handleVerification(id, sig = null) {
+      if (!id || isVerifying) return;
+      isVerifying = true;
+      if (html5QrcodeScanner && typeof html5QrcodeScanner.pause === "function") {
+        try { html5QrcodeScanner.pause(true); } catch { /* ignore */ }
+      }
+
       try {
         const res = await fetch(`${API_BASE}/ticket/verify`, {
           method: "POST",
-          headers: { 
+          headers: {
             "Content-Type": "application/json",
-            "Authorization": "Bearer " + token 
+            "Authorization": "Bearer " + token
           },
-          body: JSON.stringify({ bookingId: id })
+          body: JSON.stringify({ bookingId: id, ...(sig ? { sig } : {}) })
         });
-
+        if (res.status === 401 || res.status === 403) {
+          const data = await res.json().catch(() => ({}));
+          showResult(false, { message: data.message || "Staff/Admin login required" });
+          return;
+        }
         const data = await res.json();
         showResult(res.ok, data);
       } catch (err) {
@@ -217,17 +243,25 @@
         title.textContent = "Verified Successfully";
         icon.textContent = "✔";
         icon.classList.remove("error");
+        const snackSummary = Array.isArray(data.snacks) && data.snacks.length
+          ? `<div class="res-row"><span class="res-label">🍿 Kitchen Prep:</span> <span class="res-val" style="color:#fbbf24">${data.snacks.map(s => `${Number(s.qty)}× ${escV(s.name)}`).join(", ")}</span></div>`
+          : "";
+        const sigNote = data.verifiedSig
+          ? `<div class="res-row"><span class="res-label">Security:</span> <span class="res-val" style="color:#4ade80">HMAC Signed ✔</span></div>`
+          : "";
         details.innerHTML = `
-          <div class="res-row"><span class="res-label">Movie:</span> <span class="res-val">${data.movie}</span></div>
-          <div class="res-row"><span class="res-label">Seats:</span> <span class="res-val">${data.seats}</span></div>
-          <div class="res-row"><span class="res-label">Count:</span> <span class="res-val">${data.count}</span></div>
-          <div class="res-row"><span class="res-label">Status:</span> <span class="res-val" style="color:#4ade80">${data.status}</span></div>
+          <div class="res-row"><span class="res-label">Movie:</span> <span class="res-val">${escV(data.movie)}</span></div>
+          <div class="res-row"><span class="res-label">Seats:</span> <span class="res-val">${escV(data.seats)}</span></div>
+          <div class="res-row"><span class="res-label">Count:</span> <span class="res-val">${Number(data.count || 0)}</span></div>
+          <div class="res-row"><span class="res-label">Status:</span> <span class="res-val" style="color:#4ade80">${escV(data.status)}</span></div>
+          ${sigNote}
+          ${snackSummary}
         `;
       } else {
         title.textContent = "Verification Failed";
         icon.textContent = "✖";
         icon.classList.add("error");
-        details.innerHTML = `<p style="text-align:center; color:#f87171;">${data.message || "Invalid Ticket"}</p>`;
+        details.innerHTML = `<p style="text-align:center; color:#f87171;">${escV(data.message || "Invalid Ticket")}</p>`;
       }
 
       resultOverlay.style.display = "flex";
@@ -237,12 +271,26 @@
     closeResult.onclick = () => {
       resultOverlay.style.display = "none";
       bookingIdInput.value = "";
+      isVerifying = false;
+      if (html5QrcodeScanner && typeof html5QrcodeScanner.resume === "function") {
+        try { html5QrcodeScanner.resume(); } catch { /* ignore */ }
+      }
     };
 
-    /* QR SCANNER */
+    /* QR SCANNER (throttled & auto-paused while overlay is shown) */
     function onScanSuccess(decodedText) {
+      if (isVerifying) return;
       console.log("Scanned:", decodedText);
-      
+
+      /* Current SpotOn signed JSON QR format */
+      try {
+        const obj = JSON.parse(decodedText);
+        if (obj && obj.spoton && obj.bookingId) {
+          handleVerification(obj.bookingId, obj.sig || null);
+          return;
+        }
+      } catch { /* not raw JSON */ }
+
       // Handle URL format: http://.../check.html?id=ID
       if (decodedText.includes("check.html?id=")) {
         try {
@@ -266,13 +314,12 @@
           showResult(false, { message: "Invalid QR format" });
         }
       } else {
-        // Fallback for raw ID
         handleVerification(decodedText);
       }
     }
 
-    let html5QrcodeScanner = new Html5QrcodeScanner(
-      "reader", { fps: 10, qrbox: 250 });
+    html5QrcodeScanner = new Html5QrcodeScanner(
+      "reader", { fps: 5, qrbox: 250 });
     html5QrcodeScanner.render(onScanSuccess);
 
   </script>

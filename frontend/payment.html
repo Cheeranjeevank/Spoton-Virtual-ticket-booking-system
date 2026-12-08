@@ -93,7 +93,23 @@ const date = localStorage.getItem("selectedDate") || "";
 const seats = JSON.parse(localStorage.getItem("selectedSeats") || "[]");
 const msg = document.getElementById("msg");
 
-if (!venue.name || !seats.length) location.href = "venues.html";
+function isPayTokValid(tok) {
+  try {
+    const p = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof p.exp !== "number" || p.exp * 1000 > Date.now();
+  } catch { return false; }
+}
+const payTok = localStorage.getItem("token");
+if (!payTok || !isPayTokValid(payTok)) {
+  localStorage.removeItem("token");
+  location.replace("login.html?next=payment.html");
+  throw new Error("Redirecting");
+}
+
+if (!venue.name || !seats.length) {
+  location.replace("venues.html");
+  throw new Error("Redirecting");
+}
 
 /* Build show ID matching seatselection.html format */
 const showId = `${movie} | ${venue.name} | ${screen} | ${date} | ${time}`;

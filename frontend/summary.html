@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Booking Summary • SpotOn</title>
 <link rel="stylesheet" href="style.css"/>
+<script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
 <style>
 body {
   background: var(--bg);
@@ -149,6 +150,23 @@ body::before {
 
 .success-text { color: #4ade80; }
 .error-text { color: #f87171; }
+.split-panel {
+  margin-top: 1.2rem;
+  padding: 1rem;
+  border-radius: 14px;
+  border: 1px solid rgba(56,189,248,.32);
+  background: rgba(56,189,248,.07);
+}
+.split-row {
+  display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-top: .6rem;
+}
+.split-link-input {
+  flex: 1; min-width: 180px;
+  background: rgba(12,12,22,.7); border: 1px solid rgba(255,255,255,.15);
+  border-radius: 8px; color: #bae6fd; padding: .45rem .6rem; font-size: .78rem;
+}
+.copy-tip { font-size: .75rem; font-weight: 700; color: #4ade80; opacity: 0; transition: opacity .18s; }
+button[data-copied] + .copy-tip { opacity: 1; }
 </style>
 </head>
 <body>
@@ -156,10 +174,12 @@ body::before {
   <div class="summary-card">
     <h2>🎟️ Booking Summary</h2>
     <div id="info"></div>
-    <div class="summary-actions">
-      <button id="payBtn" class="pay-btn">💳 Pay Now</button>
-      <button id="cancelBtn" class="modify-btn">✏️ Modify</button>
+    <div class="summary-actions" id="mainActions">
+      <button type="button" id="payBtn" class="pay-btn">💳 Pay Full Amount</button>
+      <button type="button" id="splitBtn" class="modify-btn">🤝 Split With Friends</button>
+      <button type="button" id="cancelBtn" class="modify-btn">✏️ Modify</button>
     </div>
+    <div id="splitBox" class="split-panel" style="display:none"></div>
     <p id="msg" class="muted"></p>
   </div>
 </main>
@@ -174,151 +194,300 @@ function getApiBase() {
   return origin + "/api";
 }
 const API_BASE = getApiBase();
+const urlParams = new URLSearchParams(location.search);
+const splitToken = urlParams.get("split");
 
-/* ---------- Load Booking Data ---------- */
-const movie = localStorage.getItem("selectedMovie") || "";
-const venue = JSON.parse(localStorage.getItem("selectedVenue") || '{}');
-const screen = localStorage.getItem("selectedScreen") || "";
-const time = localStorage.getItem("selectedTime") || "";
-const date = localStorage.getItem("selectedDate") || "";
-const seats = JSON.parse(localStorage.getItem("selectedSeats") || "[]");
-const info = document.getElementById("info");
-const msg = document.getElementById("msg");
-
-if (!venue.name || !screen || !time || !date || seats.length === 0) {
-  location.href = "venues.html";
+function escText(s) {
+  return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
-/* ---------- Build Show ID (must match seatselection.html format) ---------- */
-const showId = `${movie} | ${venue.name} | ${screen} | ${date} | ${time}`;
+function getValidSummaryToken() {
+  try {
+    const t = localStorage.getItem("token");
+    if (!t || t.split(".").length < 2) return null;
+    const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    if (typeof p.exp === "number" && p.exp * 1000 <= Date.now()) {
+      localStorage.removeItem("token");
+      return null;
+    }
+    return t;
+  } catch {
+    localStorage.removeItem("token");
+    return null;
+  }
+}
 
-/* ---------- Render Summary ---------- */
-let total = 0;
-let html = `
-  <div class="summary-row">
-    <span class="summary-label">🎬 Movie</span>
-    <span class="summary-value">${movie}</span>
-  </div>
-  <div class="summary-row">
-    <span class="summary-label">🏢 Venue</span>
-    <span class="summary-value">${venue.name}</span>
-  </div>
-  <div class="summary-row">
-    <span class="summary-label">📺 Screen</span>
-    <span class="summary-value">${screen}</span>
-  </div>
-  <div class="summary-row">
-    <span class="summary-label">📅 Date</span>
-    <span class="summary-value">${date}</span>
-  </div>
-  <div class="summary-row">
-    <span class="summary-label">🕐 Time</span>
-    <span class="summary-value">${time}</span>
-  </div>
+/* ---------- SPLIT VIEW FOR FRIENDS (?split=TOKEN) ---------- */
+if (splitToken) {
+  initSplitFriendView(splitToken);
+} else {
+  initNormalSummary();
+}
 
-  <h3 style="margin: 1rem 0 0.5rem">Seats</h3>
-  <div class="seats-list">
-`;
+async function initSplitFriendView(spToken) {
+  document.getElementById("mainActions").style.display = "none";
+  const info = document.getElementById("info");
+  const splitBox = document.getElementById("splitBox");
+  const msg = document.getElementById("msg");
 
-seats.forEach(s => {
-  html += `<span class="seat-chip ${s.category}">${s.seat} — ${s.category} — ₹${s.price}</span>`;
-  total += s.price;
-});
+  async function refreshSplit() {
+    try {
+      const r = await fetch(`${API_BASE}/split/${encodeURIComponent(spToken)}`);
+      if (!r.ok) { info.innerHTML = `<p class="error-text">Split link expired or not found.</p>`; return; }
+      const d = await r.json();
+      const parts = (d.show || "").split(" | ");
+      info.innerHTML = `
+        <div class="summary-row"><span class="summary-label">Host</span><span class="summary-value">${escText(d.hostName)}</span></div>
+        <div class="summary-row"><span class="summary-label">🎬 Movie</span><span class="summary-value">${escText(parts[0] || "")}</span></div>
+        <div class="summary-row"><span class="summary-label">🏢 Theatre</span><span class="summary-value">${escText(parts[1] || "")} · ${escText(parts[2] || "")}</span></div>
+        <div class="summary-row"><span class="summary-label">📅 Showtime</span><span class="summary-value">${escText(parts[3] || "")} · ${escText(parts[4] || "")}</span></div>
+        <div class="summary-row"><span class="summary-label">💺 Seats</span><span class="summary-value">${escText((d.seats || []).join(", "))}</span></div>
+        <div class="total-row"><span>Your Share (1 of ${d.shareCount})</span><span style="color:#F84464">₹${d.perShareAmount}</span></div>
+      `;
+      splitBox.style.display = "block";
+      const membersHtml = (d.paidMembers || []).map(m => `<span class="seat-chip" style="border-color:#34d399;color:#34d399">✓ ${escText(m.name)} (₹${m.amount})</span>`).join("");
+      splitBox.innerHTML = `
+        <div style="font-weight:700;margin-bottom:.4rem">Progress: ${d.paidCount} / ${d.shareCount} shares paid (${escText(d.status)})</div>
+        <div class="seats-list">${membersHtml || '<span class="muted">Waiting for first share…</span>'}</div>
+        ${d.status === "COMPLETED"
+          ? `<div class="success-text" style="font-weight:700;margin-top:.6rem">🎉 All shares paid! Seats confirmed & booked.</div>`
+          : d.status === "EXPIRED"
+            ? `<div class="error-text" style="font-weight:700;margin-top:.6rem">⏰ This split session expired and seats were released.</div>`
+            : `<div class="split-row">
+                <input type="text" id="memberNameInput" placeholder="Your name" class="split-link-input"/>
+                <button type="button" id="payShareBtn" class="pay-btn" style="flex:0 0 auto;width:auto;padding:10px 18px">Pay ₹${d.perShareAmount}</button>
+              </div>`}
+      `;
+      const payShareBtn = document.getElementById("payShareBtn");
+      if (payShareBtn) {
+        payShareBtn.onclick = async () => {
+          payShareBtn.disabled = true;
+          const memberName = document.getElementById("memberNameInput")?.value.trim() || "Friend";
+          const tok = getValidSummaryToken();
+          try {
+            const pr = await fetch(`${API_BASE}/split/${encodeURIComponent(spToken)}/pay`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                ...(tok ? { Authorization: "Bearer " + tok } : {})
+              },
+              body: JSON.stringify({ memberName })
+            });
+            const pd = await pr.json().catch(() => ({}));
+            msg.textContent = pd.message || (pr.ok ? "Share paid!" : "Share payment failed");
+            msg.className = pr.ok ? "success-text" : "error-text";
+            if (pd.booking?.length && tok) {
+              localStorage.setItem("lastBooking", JSON.stringify(pd.booking));
+            }
+          } catch {
+            msg.textContent = "Server unreachable. Please retry.";
+            msg.className = "error-text";
+          } finally {
+            await refreshSplit();
+          }
+        };
+      }
+    } catch {
+      info.innerHTML = `<p class="error-text">Unable to reach SpotOn server.</p>`;
+    }
+  }
 
-html += `</div>`;
+  await refreshSplit();
+  if (typeof io !== "undefined") {
+    const sock = io(API_BASE.replace("/api", ""));
+    sock.on("connect", () => sock.emit("joinSplit", spToken));
+    sock.on("splitUpdated", () => refreshSplit());
+  }
+}
 
-/* ---- Snacks ---- */
-const snacks = JSON.parse(localStorage.getItem("selectedSnacks") || "[]");
-let snackTotal = 0;
-if (snacks.length > 0) {
-  html += `<h3 style="margin:1rem 0 .5rem">🍿 Snacks & Drinks</h3><div class="seats-list">`;
-  snacks.forEach(sn => {
-    const sub = sn.qty * sn.price;
-    snackTotal += sub;
-    html += `<span class="seat-chip" style="border-color:#34d399;color:#34d399">${sn.qty}× ${sn.name} — ₹${sub}</span>`;
+function initNormalSummary() {
+  /* Auth check up front so expired sessions don't fail mid-checkout */
+  if (!getValidSummaryToken()) {
+    location.replace(`login.html?next=${encodeURIComponent("summary.html" + location.search)}`);
+    return;
+  }
+
+  /* ---------- Load Booking Data ---------- */
+  const movie = localStorage.getItem("selectedMovie") || "";
+  const venue = JSON.parse(localStorage.getItem("selectedVenue") || '{}');
+  const screen = localStorage.getItem("selectedScreen") || "";
+  const time = localStorage.getItem("selectedTime") || "";
+  const date = localStorage.getItem("selectedDate") || "";
+  const seats = JSON.parse(localStorage.getItem("selectedSeats") || "[]");
+  const info = document.getElementById("info");
+  const msg = document.getElementById("msg");
+
+  if (!venue.name || !screen || !time || !date || seats.length === 0) {
+    location.replace("venues.html");
+    return;
+  }
+
+  const showId = `${movie} | ${venue.name} | ${screen} | ${date} | ${time}`;
+
+  let total = 0;
+  let html = `
+    <div class="summary-row"><span class="summary-label">🎬 Movie</span><span class="summary-value">${escText(movie)}</span></div>
+    <div class="summary-row"><span class="summary-label">🏢 Venue</span><span class="summary-value">${escText(venue.name)}</span></div>
+    <div class="summary-row"><span class="summary-label">📺 Screen</span><span class="summary-value">${escText(screen)}</span></div>
+    <div class="summary-row"><span class="summary-label">📅 Date</span><span class="summary-value">${escText(date)}</span></div>
+    <div class="summary-row"><span class="summary-label">🕐 Time</span><span class="summary-value">${escText(time)}</span></div>
+    <h3 style="margin: 1rem 0 0.5rem">Seats</h3>
+    <div class="seats-list">
+  `;
+
+  seats.forEach(s => {
+    html += `<span class="seat-chip ${escText(s.category)}">${escText(s.seat)} — ${escText(s.category)} — ₹${Number(s.price)}</span>`;
+    total += Number(s.price);
   });
   html += `</div>`;
-}
 
-/* ---- Fee ---- */
-const FEE = 30 * seats.length;
-html += `
-  <div class="summary-row"><span class="summary-label">🎟️ Seats Subtotal</span><span class="summary-value">₹${total}</span></div>
-  ${snackTotal > 0 ? `<div class="summary-row"><span class="summary-label">🍿 Snacks</span><span class="summary-value">₹${snackTotal}</span></div>` : ""}
-  <div class="summary-row"><span class="summary-label">💳 Convenience Fee</span><span class="summary-value">₹${FEE}</span></div>
-  <div class="total-row">
-    <span>Grand Total</span>
-    <span style="color:#F84464;font-size:1.4rem">₹${total + snackTotal + FEE}</span>
-  </div>
-`;
+  const snacks = JSON.parse(localStorage.getItem("selectedSnacks") || "[]");
+  let snackTotal = 0;
+  if (snacks.length > 0) {
+    html += `<h3 style="margin:1rem 0 .5rem">🍿 Snacks & Drinks</h3><div class="seats-list">`;
+    snacks.forEach(sn => {
+      const sub = Number(sn.qty) * Number(sn.price);
+      snackTotal += sub;
+      html += `<span class="seat-chip" style="border-color:#34d399;color:#34d399">${Number(sn.qty)}× ${escText(sn.name)} — ₹${sub}</span>`;
+    });
+    html += `</div>`;
+  }
 
-info.innerHTML = html;
+  const FEE = 30 * seats.length;
+  const grandTotal = total + snackTotal + FEE;
+  html += `
+    <div class="summary-row"><span class="summary-label">🎟️ Seats Subtotal</span><span class="summary-value">₹${total}</span></div>
+    ${snackTotal > 0 ? `<div class="summary-row"><span class="summary-label">🍿 Snacks</span><span class="summary-value">₹${snackTotal}</span></div>` : ""}
+    <div class="summary-row"><span class="summary-label">💳 Convenience Fee</span><span class="summary-value">₹${FEE}</span></div>
+    <div class="total-row">
+      <span>Grand Total</span>
+      <span style="color:#F84464;font-size:1.4rem">₹${grandTotal}</span>
+    </div>
+  `;
+  info.innerHTML = html;
 
-/* ---------- Modify ---------- */
-document.getElementById("cancelBtn").onclick = () => {
-  window.location.href = "seatselection.html";
-};
+  document.getElementById("cancelBtn").onclick = () => {
+    window.location.href = "seatselection.html";
+  };
 
-/* ---------- Pay & Book ---------- */
-document.getElementById("payBtn").onclick = async () => {
-  const payBtn = document.getElementById("payBtn");
-  payBtn.disabled = true;
-  msg.textContent = "Processing payment...";
-  msg.className = "muted";
-
-  const token = localStorage.getItem("token");
-  const rawSeats = seats.map(s => s.seat);
-
-  try {
-    // 1️⃣ Create booking
-    const res = await fetch(`${API_BASE}/bookings/multi`, {
+  /* ---------- Split With Friends ---------- */
+  document.getElementById("splitBtn").onclick = async () => {
+    const token = getValidSummaryToken();
+    if (!token) { location.replace("login.html?next=summary.html"); return; }
+    const shareCount = Math.max(2, seats.length);
+    const res = await fetch(`${API_BASE}/split/create`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer " + token
-      },
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
       body: JSON.stringify({
         show: showId,
-        seats: rawSeats
+        seats: seats.map(s => s.seat),
+        snacks,
+        totalAmount: grandTotal,
+        shareCount
       })
     });
-
-    const data = await res.json();
-
+    const d = await res.json();
     if (!res.ok) {
-      msg.textContent = "❌ " + (data.message || "Booking failed");
+      msg.textContent = "❌ " + (d.message || "Failed to start split-pay");
       msg.className = "error-text";
-      payBtn.disabled = false;
       return;
     }
+    const shareUrl = `${location.origin}/summary.html?split=${d.token}`;
+    const splitBox = document.getElementById("splitBox");
+    splitBox.style.display = "block";
+    splitBox.innerHTML = `
+      <div style="font-weight:700;color:#7dd3fc">🤝 Split link created (${d.shareCount} shares · ₹${d.perShareAmount}/person · holds seats 10m)</div>
+      <div class="split-row">
+        <input type="text" readonly id="splitUrlField" class="split-link-input" value="${escText(shareUrl)}" aria-label="Split payment URL"/>
+        <button type="button" id="copySplitBtn" class="modify-btn" style="padding:8px 14px;border-radius:8px;cursor:pointer">Copy Link</button>
+        <span class="copy-tip" role="status">Copied</span>
+      </div>
+      <div id="hostSplitStatus" class="muted" style="margin-top:.5rem;font-size:.82rem">Waiting for friends to pay…</div>
+    `;
+    const copyBtn = document.getElementById("copySplitBtn");
+    copyBtn.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        copyBtn.setAttribute("data-copied", "");
+        setTimeout(() => copyBtn.removeAttribute("data-copied"), 2000);
+      } catch { /* ignore */ }
+    };
+    if (typeof io !== "undefined") {
+      const sock = io(API_BASE.replace("/api", ""));
+      sock.on("connect", () => sock.emit("joinSplit", d.token));
+      sock.on("splitUpdated", payload => {
+        const st = document.getElementById("hostSplitStatus");
+        if (st) st.textContent = `Paid: ${payload.paidCount} / ${payload.shareCount} (${payload.status})`;
+        if (payload.status === "COMPLETED" && payload.booking?.length) {
+          localStorage.setItem("lastBooking", JSON.stringify(payload.booking));
+          setTimeout(() => { location.href = "ticket.html"; }, 900);
+        }
+      });
+    }
+  };
 
-    // 2️⃣ Mark as paid
-    const bookingIds = data.booking.map(b => b.id);
+  /* ---------- Full Payment (persists bookings + snacks + verified payment record) ---------- */
+  document.getElementById("payBtn").onclick = async () => {
+    const token = getValidSummaryToken();
+    if (!token) { location.replace("login.html?next=summary.html"); return; }
 
-    await fetch(`${API_BASE}/payment/mock`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer " + token
-      },
-      body: JSON.stringify({ bookingIds })
-    });
+    const payBtn = document.getElementById("payBtn");
+    payBtn.disabled = true;
+    msg.textContent = "Processing verified payment…";
+    msg.className = "muted";
 
-    // 3️⃣ Store & redirect
-    localStorage.setItem("lastBooking", JSON.stringify(data.booking));
+    const rawSeats = seats.map(s => s.seat);
 
-    msg.textContent = "✅ Payment successful! Redirecting...";
-    msg.className = "success-text";
+    try {
+      const res = await fetch(`${API_BASE}/bookings/multi`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({ show: showId, seats: rawSeats, snacks })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          location.replace("login.html?next=summary.html");
+          return;
+        }
+        msg.textContent = "❌ " + (data.message || "Booking failed");
+        msg.className = "error-text";
+        payBtn.disabled = false;
+        return;
+      }
 
-    setTimeout(() => window.location.href = "ticket.html", 1000);
+      const bookingIds = data.booking.map(b => b.id);
+      const payRes = await fetch(`${API_BASE}/payment/store`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({ bookingIds, amount: grandTotal })
+      });
+      if (!payRes.ok) {
+        const pd = await payRes.json().catch(() => ({}));
+        msg.textContent = "❌ " + (pd.message || "Payment verification failed. Please retry.");
+        msg.className = "error-text";
+        payBtn.disabled = false;
+        return;
+      }
 
-  } catch (err) {
-    msg.textContent = "❌ Payment failed. Server error.";
-    msg.className = "error-text";
-    payBtn.disabled = false;
-    console.error(err);
-  }
-};
+      localStorage.setItem("lastBooking", JSON.stringify(data.booking));
+      msg.textContent = "✅ Payment verified & booking confirmed!";
+      msg.className = "success-text";
+      setTimeout(() => window.location.href = "ticket.html", 700);
+    } catch (err) {
+      msg.textContent = "❌ Payment failed. Server error.";
+      msg.className = "error-text";
+      payBtn.disabled = false;
+      console.error(err);
+    }
+  };
+}
 </script>
 </body>
 </html>

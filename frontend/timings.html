@@ -9,7 +9,7 @@
 <body class="neon-page">
 
   <header class="nav-header">
-    <a href="screens.html" class="logo-link"><h1 class="logo">🎟️ SpotOn</h1></a>
+    <a href="movies.html" class="logo-link"><h1 class="logo">🎟️ SpotOn</h1></a>
     <div>
       <button id="backBtn" class="btn-secondary">Back</button>
       <button id="logoutBtn" class="btn-secondary">Logout</button>
@@ -28,9 +28,9 @@ const selectedMovie = localStorage.getItem("selectedMovie");
 const selectedVenue = localStorage.getItem("selectedVenue");
 const selectedScreen = localStorage.getItem("selectedScreen");
 
-if (!selectedMovie) location.href = "movies.html";
-if (!selectedVenue) location.href = "venues.html";
-if (!selectedScreen) location.href = "screens.html";
+if (!selectedMovie) { location.replace("movies.html"); throw new Error("Redirecting"); }
+if (!selectedVenue) { location.replace("venues.html"); throw new Error("Redirecting"); }
+if (!selectedScreen) { location.replace("screens.html"); throw new Error("Redirecting"); }
 
 /* Safe JSON parse */
 let venue;
@@ -38,7 +38,8 @@ try {
   venue = JSON.parse(selectedVenue);
 } catch (e) {
   localStorage.removeItem("selectedVenue");
-  location.href = "venues.html";
+  location.replace("venues.html");
+  throw new Error("Redirecting");
 }
 
 /* API base */
@@ -54,8 +55,18 @@ function getApiBase() {
 const API_BASE = getApiBase();
 
 /* Auth */
+function isTimeTokValid(t) {
+  try {
+    const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof p.exp !== "number" || p.exp * 1000 > Date.now();
+  } catch { return false; }
+}
 const token = localStorage.getItem("token");
-if (!token) location.href = "login.html";
+if (!token || !isTimeTokValid(token)) {
+  localStorage.removeItem("token");
+  location.replace("login.html?next=timings.html");
+  throw new Error("Redirecting");
+}
 
 /* UI refs */
 const title = document.getElementById("title");
@@ -65,8 +76,8 @@ const timeMsg = document.getElementById("timeMsg");
 /* Navigation */
 document.getElementById("backBtn").onclick = () => location.href = "calendar.html";
 document.getElementById("logoutBtn").onclick = () => {
-  localStorage.clear();
-  location.href = "login.html";
+  if (window.logout) window.logout();
+  else { localStorage.removeItem("token"); location.replace("login.html?switch=1"); }
 };
 
 /* Prevent double click */

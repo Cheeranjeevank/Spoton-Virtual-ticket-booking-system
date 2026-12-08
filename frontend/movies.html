@@ -13,7 +13,7 @@
   <header class="sp-header">
     <div class="sp-header-inner">
       <!-- Logo -->
-      <a href="main.html" class="sp-logo">
+      <a href="movies.html" class="sp-logo">
         Spot<span>On.</span>
       </a>
 
@@ -26,7 +26,7 @@
       </div>
 
       <!-- Location / City -->
-      <div class="sp-location" id="locationPicker">
+      <button type="button" class="sp-location" id="locationPicker" title="Change city & discover nearby cinemas">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
           <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z"/>
           <circle cx="12" cy="10" r="3"/>
@@ -35,7 +35,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
           <path d="m6 9 6 6 6-6"/>
         </svg>
-      </div>
+      </button>
 
       <!-- Right Actions -->
       <div class="sp-actions">
@@ -271,6 +271,34 @@
   <footer class="sp-footer">
     <p>© 2026 SpotOn • Virtual Reality Ticket Booking</p>
   </footer>
+
+  <!-- CITY / REAL THEATRE DISCOVERY DIALOG -->
+  <dialog id="cityDialog" closedby="any" aria-labelledby="cityDialogTitle" style="background:#14141F;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:1.4rem;max-width:460px;width:92vw;box-shadow:0 24px 60px rgba(0,0,0,.75);overscroll-behavior:contain">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem">
+      <h1 id="cityDialogTitle" style="font-size:1.1rem;margin:0">📍 Choose Your City</h1>
+      <form method="dialog" style="margin:0"><button type="submit" value="cancel" style="background:none;border:none;color:#AAA9B2;font-size:1.1rem;cursor:pointer" aria-label="Close">✕</button></form>
+    </div>
+    <p style="font-size:.8rem;color:#AAA9B2;margin:0 0 .9rem">Discover real physical cinemas in your city via OpenStreetMap or GPS.</p>
+    <div style="display:flex;gap:.5rem;margin-bottom:.8rem">
+      <input type="text" id="customCityInput" placeholder="Enter city (e.g. Coimbatore, Chennai, Mumbai)…" autofocus style="flex:1;padding:.55rem .8rem;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;font-size:.85rem"/>
+      <button type="button" id="applyCustomCityBtn" style="padding:.55rem .95rem;border-radius:10px;border:none;background:#F84464;color:#fff;font-weight:700;cursor:pointer">Go</button>
+    </div>
+    <div id="cityPresetGrid" style="display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:1rem">
+      <button type="button" class="sp-tab" data-city="Coimbatore">Coimbatore</button>
+      <button type="button" class="sp-tab" data-city="Chennai">Chennai</button>
+      <button type="button" class="sp-tab" data-city="Bengaluru">Bengaluru</button>
+      <button type="button" class="sp-tab" data-city="Mumbai">Mumbai</button>
+      <button type="button" class="sp-tab" data-city="Hyderabad">Hyderabad</button>
+      <button type="button" class="sp-tab" data-city="Madurai">Madurai</button>
+      <button type="button" class="sp-tab" data-city="Kochi">Kochi</button>
+      <button type="button" class="sp-tab" data-city="Delhi">Delhi</button>
+      <button type="button" class="sp-tab" data-city="All Cities">All Cities</button>
+    </div>
+    <button type="button" id="useGpsCityBtn" style="width:100%;padding:.65rem;border-radius:12px;border:1px solid rgba(56,189,248,.4);background:rgba(56,189,248,.12);color:#7dd3fc;font-weight:700;cursor:pointer">
+      📡 Use My Current GPS Location & Sync Nearby Theatres
+    </button>
+    <p id="cityDialogStatus" style="font-size:.78rem;color:#AAA9B2;margin:.6rem 0 0;min-height:1em"></p>
+  </dialog>
 
 <style>
 /* ====================================================
@@ -719,17 +747,33 @@
 
 <script>
 /* ============= MOVIES PAGE LOGIC ============= */
+function getMoviesApiBase() {
+  const o = window.location.origin;
+  if (o.includes(".devtunnels.ms")) return o + "/api";
+  if (o.includes("localhost") || o.includes("127.0.0.1")) return "http://localhost:5507/api";
+  return o + "/api";
+}
+const MOVIES_API = getMoviesApiBase();
 
-// Auth check
-if (!localStorage.getItem("token")) {
-  location.href = "login.html";
+// Auth check (presence + expiry + clean redirect)
+function _isJwtExpired(tok) {
+  try {
+    const p = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof p.exp === 'number' && p.exp * 1000 <= Date.now();
+  } catch { return true; }
+}
+const _savedTok = localStorage.getItem("token");
+if (!_savedTok || _isJwtExpired(_savedTok)) {
+  localStorage.removeItem("token");
+  location.replace("login.html?next=movies.html");
+  throw new Error("Redirecting");
 }
 
 // Display username
 try {
   const t = localStorage.getItem("token");
   if (t) {
-    const payload = JSON.parse(atob(t.split('.')[1]));
+    const payload = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     const name = payload.name || payload.email || "User";
     document.getElementById("usernameDisplay").textContent = name;
     document.getElementById("userAvatar").textContent = name.charAt(0).toUpperCase();
@@ -747,11 +791,14 @@ profileBtn.addEventListener("click", (e) => {
 
 document.addEventListener("click", () => dropdown.classList.remove("open"));
 
-// Logout
+// Logout (preserves theme & city while clearing auth/booking keys)
 document.getElementById("logoutBtn").addEventListener("click", (e) => {
   e.preventDefault();
-  localStorage.clear();
-  location.href = "login.html";
+  [
+    "token", "user", "selectedMovie", "selectedVenue", "selectedScreen",
+    "selectedDate", "selectedTime", "selectedSeats", "selectedSnacks", "lastBooking"
+  ].forEach(k => localStorage.removeItem(k));
+  location.replace("login.html?switch=1");
 });
 
 // Theme toggle
@@ -760,7 +807,6 @@ document.getElementById("themeToggle").addEventListener("click", () => {
   localStorage.setItem("spoton-theme", isLight ? "light" : "dark");
   document.getElementById("themeToggle").textContent = isLight ? "☀️" : "🌙";
 });
-// Load saved theme
 (function() {
   const saved = localStorage.getItem("spoton-theme");
   if (saved === "light") {
@@ -769,6 +815,64 @@ document.getElementById("themeToggle").addEventListener("click", () => {
   }
 })();
 
+// City Picker & Live Cinema Sync
+const cityNameEl   = document.getElementById("cityName");
+const cityDialog   = document.getElementById("cityDialog");
+const cityStatusEl = document.getElementById("cityDialogStatus");
+cityNameEl.textContent = localStorage.getItem("selectedCity") || "Coimbatore";
+
+document.getElementById("locationPicker").addEventListener("click", () => {
+  if (cityDialog && !cityDialog.open) cityDialog.showModal();
+});
+if (cityDialog) {
+  cityDialog.addEventListener("close", () => { cityDialog.returnValue = ""; });
+}
+
+async function selectCityAndSync(cityLabel, coords = null) {
+  const cleanCity = (cityLabel || "All Cities").trim();
+  localStorage.setItem("selectedCity", cleanCity);
+  cityNameEl.textContent = cleanCity;
+  if (coords) localStorage.setItem("spotonGeo", JSON.stringify(coords));
+
+  if (cleanCity !== "All Cities") {
+    cityStatusEl.textContent = `Discovering real theatres in ${cleanCity}…`;
+    try {
+      const r = await fetch(`${MOVIES_API}/theatres/discover`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + localStorage.getItem("token") },
+        body: JSON.stringify({ city: cleanCity, ...(coords || {}) })
+      });
+      const d = await r.json().catch(() => ({}));
+      cityStatusEl.textContent = d.message || `City set to ${cleanCity}`;
+    } catch {
+      cityStatusEl.textContent = `City set to ${cleanCity}`;
+    }
+  }
+  setTimeout(() => { if (cityDialog?.open) cityDialog.close(); }, 300);
+}
+
+document.querySelectorAll("#cityPresetGrid [data-city]").forEach(btn => {
+  btn.addEventListener("click", () => selectCityAndSync(btn.dataset.city));
+});
+document.getElementById("applyCustomCityBtn").addEventListener("click", () => {
+  const val = document.getElementById("customCityInput").value.trim();
+  if (val) selectCityAndSync(val);
+});
+document.getElementById("useGpsCityBtn").addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    cityStatusEl.textContent = "Geolocation not supported in this browser.";
+    return;
+  }
+  cityStatusEl.textContent = "Detecting GPS coordinates…";
+  navigator.geolocation.getCurrentPosition(
+    async pos => {
+      await selectCityAndSync("Near You", { lat: pos.coords.latitude, lon: pos.coords.longitude });
+    },
+    () => { cityStatusEl.textContent = "Location permission denied — pick a city above."; },
+    { timeout: 6000 }
+  );
+});
+
 // Movie selection → detail page
 function selectMovie(movie) {
   localStorage.setItem("selectedMovie", movie);
@@ -776,46 +880,81 @@ function selectMovie(movie) {
   else location.href = `moviedetail.html?movie=${encodeURIComponent(movie)}`;
 }
 
-document.querySelectorAll('.movie-card').forEach(card => {
-  // Neon aura tracking
-  card.addEventListener('mousemove', e => {
-    const r = card.getBoundingClientRect();
-    card.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%');
-    card.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%');
+function wireMovieCards() {
+  document.querySelectorAll('.movie-card').forEach(card => {
+    if (card.dataset.wired) return;
+    card.dataset.wired = "1";
+    card.addEventListener('mousemove', e => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%');
+      card.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%');
+    });
+    card.addEventListener('click', () => selectMovie(card.dataset.movie));
   });
-  // Click → select
-  card.addEventListener('click', () => selectMovie(card.dataset.movie));
-});
+}
 
-// Search filter
-document.getElementById("searchInput").addEventListener("input", (e) => {
-  const q = e.target.value.toLowerCase();
+function escMov(s) {
+  return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function applyActiveMovieFilters() {
+  const q = (document.getElementById("searchInput").value || "").toLowerCase();
+  const activeTab = document.querySelector('.sp-tab.active');
+  const filter = activeTab?.dataset.filter || "all";
   let visible = 0;
   document.querySelectorAll('.movie-card').forEach(card => {
-    const match = card.dataset.movie.toLowerCase().includes(q);
-    card.style.display = match ? "" : "none";
-    if (match) visible++;
+    const titleOk = (card.dataset.movie || "").toLowerCase().includes(q);
+    const genres = (card.dataset.genre || "").split(",").map(x => x.trim());
+    const genreOk = filter === "all" || genres.includes(filter);
+    const show = titleOk && genreOk;
+    card.style.display = show ? "" : "none";
+    if (show) visible++;
   });
   document.getElementById("movieCount").textContent = visible + " movie" + (visible !== 1 ? "s" : "");
   document.getElementById("noResults").style.display = visible === 0 ? "block" : "none";
-});
+}
 
-// Genre filter tabs
-document.querySelectorAll('.sp-tab').forEach(tab => {
+/* Load dynamic movie catalog from backend DB (keeps newly added Admin/TMDB movies visible) */
+async function syncDynamicMovies() {
+  try {
+    const r = await fetch(`${MOVIES_API}/movies`);
+    if (!r.ok) return;
+    const list = await r.json();
+    if (!Array.isArray(list) || !list.length) return;
+    const grid = document.getElementById("moviesGrid");
+    grid.innerHTML = list.map(m => {
+      const gList = Array.isArray(m.genres) && m.genres.length ? m.genres : ["Featured"];
+      return `
+        <div class="movie-card" data-movie="${escMov(m.title)}" data-genre="${escMov(gList.join(","))}" data-movie-card>
+          <div class="movie-poster-wrap">
+            <img src="${escMov(m.poster || 'assets/images/interstellar.jpg')}" class="movie-img" alt="${escMov(m.title)}" onerror="this.src='assets/images/interstellar.jpg'" />
+            <div class="movie-overlay">
+              <span class="movie-rating">⭐ ${escMov(m.rating || "8.0")}</span>
+              <span class="movie-genre-tag">${escMov(gList[0])}</span>
+            </div>
+          </div>
+          <div class="movie-info">
+            <h3>${escMov(m.title)}</h3>
+            <p class="movie-meta">${escMov(m.duration || "2h 15m")} • ${escMov(gList.join(", "))}</p>
+          </div>
+        </div>
+      `;
+    }).join("");
+    wireMovieCards();
+    applyActiveMovieFilters();
+  } catch { /* retain static cards gracefully */ }
+}
+
+wireMovieCards();
+syncDynamicMovies();
+
+document.getElementById("searchInput").addEventListener("input", applyActiveMovieFilters);
+
+document.querySelectorAll('.sp-tab[data-filter]').forEach(tab => {
   tab.addEventListener('click', () => {
-    document.querySelectorAll('.sp-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.sp-tab[data-filter]').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
-
-    const filter = tab.dataset.filter;
-    let visible = 0;
-    document.querySelectorAll('.movie-card').forEach(card => {
-      const genres = (card.dataset.genre || "").split(",");
-      const show = filter === "all" || genres.includes(filter);
-      card.style.display = show ? "" : "none";
-      if (show) visible++;
-    });
-    document.getElementById("movieCount").textContent = visible + " movie" + (visible !== 1 ? "s" : "");
-    document.getElementById("noResults").style.display = visible === 0 ? "block" : "none";
+    applyActiveMovieFilters();
   });
 });
 </script>

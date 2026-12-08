@@ -138,20 +138,44 @@ body::before {
   </main>
 
 <script>
+const token = localStorage.getItem("token");
+function isCalTokValid(t) {
+  try {
+    const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof p.exp !== "number" || p.exp * 1000 > Date.now();
+  } catch { return false; }
+}
+if (!token || !isCalTokValid(token)) {
+  localStorage.removeItem("token");
+  location.replace("login.html?next=calendar.html");
+  throw new Error("Redirecting");
+}
+
 /* ---------- FLOW CHECK (UNCHANGED) ---------- */
 const selectedMovie = localStorage.getItem("selectedMovie");
 const selectedVenue = localStorage.getItem("selectedVenue");
 const selectedScreen = localStorage.getItem("selectedScreen");
 
 if (!selectedMovie) {
-  window.location.href = "movies.html";
+  window.location.replace("movies.html");
+  throw new Error("Redirecting");
 } else if (!selectedVenue) {
-  window.location.href = "venues.html";
+  window.location.replace("venues.html");
+  throw new Error("Redirecting");
 } else if (!selectedScreen) {
-  window.location.href = "screens.html";
+  window.location.replace("screens.html");
+  throw new Error("Redirecting");
 }
 
-/* ---------- DATE GENERATION (UNCHANGED) ---------- */
+/* ---------- LOCAL CALENDAR DATE HELPER (NO UTC DRIFT) ---------- */
+function toLocalIsoDate(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const day = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+/* ---------- DATE GENERATION ---------- */
 const days = 14;
 const grid = document.getElementById("dateGrid");
 
@@ -159,7 +183,7 @@ for (let i = 0; i < days; i++) {
   const d = new Date();
   d.setDate(d.getDate() + i);
 
-  const iso = d.toISOString().split("T")[0];
+  const iso = toLocalIsoDate(d);
   // const display = d.toDateString();
 
   const card = document.createElement("div");

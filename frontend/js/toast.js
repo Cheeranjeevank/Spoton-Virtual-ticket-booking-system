@@ -39,7 +39,7 @@
     success: { bg: "rgba(16,185,129,.18)", border: "rgba(16,185,129,.45)", icon: "#34d399" },
     error:   { bg: "rgba(239,68,68,.18)",  border: "rgba(239,68,68,.45)",  icon: "#f87171" },
     warn:    { bg: "rgba(245,158,11,.18)", border: "rgba(245,158,11,.45)", icon: "#fbbf24" },
-    info:    { bg: "rgba(96,165,250,.18)", border: "rgba(96,165,250,.45)", icon: "#93c5fd" }
+    info:    { bg: "rgba(248,68,100,.18)", border: "rgba(248,68,100,.45)", icon: "#FF6B88" }
   };
 
   /* ── Core function ─────────────────────────── */

@@ -12,7 +12,7 @@
   <!-- ========== HEADER (Same as Movies) ========== -->
   <header class="db-header">
     <div class="db-header-inner">
-      <a href="main.html" class="db-logo">Spot<span>On.</span></a>
+      <a href="movies.html" class="db-logo">Spot<span>On.</span></a>
 
       <nav class="db-nav">
         <a href="movies.html" class="db-nav-link">
@@ -115,7 +115,7 @@
           </svg>
         </div>
         <div class="db-kpi-data">
-          <span class="db-kpi-value">0 pts</span>
+          <span class="db-kpi-value" id="rewardsPoints">0 pts</span>
           <span class="db-kpi-label">Rewards</span>
         </div>
       </div>
@@ -659,12 +659,26 @@
 <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
 <script src="js/script.js"></script>
 <script>
-// Auth guard
-if (!localStorage.getItem("token")) {
-  window.location.href = "login.html";
+function dashRedirectToLogin() {
+  location.replace("login.html?next=dashboard.html");
+  throw new Error("Redirecting to login");
+}
+
+function isDashTokenValid(tok) {
+  try {
+    if (!tok || tok.split(".").length < 2) return false;
+    const payload = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.exp !== "number" || payload.exp * 1000 > Date.now();
+  } catch {
+    return false;
+  }
 }
 
 const token = localStorage.getItem("token");
+if (!token || !isDashTokenValid(token)) {
+  localStorage.removeItem("token");
+  dashRedirectToLogin();
+}
 
 // Dynamic API base
 function getApiBase() {
@@ -676,41 +690,49 @@ function getApiBase() {
 }
 const DASH_API = getApiBase();
 
+function escDashHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 // --- Populate user info ---
 try {
-  const payload = JSON.parse(atob(token.split('.')[1]));
+  const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
   const name = payload.name || payload.email || "User";
   document.getElementById("userName").textContent = name;
   document.getElementById("userAvatar").textContent = name.charAt(0).toUpperCase();
   document.getElementById("profileAvatar").textContent = name.charAt(0).toUpperCase();
   document.getElementById("profileName").textContent = name;
   document.getElementById("profileEmail").textContent = payload.email || "—";
-  document.getElementById("greeting").textContent = `Welcome back, ${name.split(' ')[0]} 👋`;
+  document.getElementById("greeting").textContent = `Welcome back, ${name.split(" ")[0]} 👋`;
 
-  // Show Staff Portal for staff/admin
-  if (['staff', 'admin'].includes(payload.role)) {
+  // Show Staff Portal & Admin panel for staff/admin
+  if (["staff", "admin"].includes(payload.role)) {
     document.getElementById("staffLink").style.display = "flex";
     const adminLink = document.getElementById("adminLink");
     if (adminLink) adminLink.style.display = "inline-flex";
   }
-} catch(e) {}
+} catch {}
 
 // --- Tab switching ---
-document.querySelectorAll('.db-tab').forEach(tab => {
-  tab.addEventListener('click', () => {
-    document.querySelectorAll('.db-tab').forEach(t => t.classList.remove('active'));
-    tab.classList.add('active');
+document.querySelectorAll(".db-tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".db-tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
 
     const target = tab.dataset.panel;
-    document.getElementById('panel-bookings').style.display = target === 'bookings' ? '' : 'none';
-    document.getElementById('panel-profile').style.display = target === 'profile' ? '' : 'none';
+    document.getElementById("panel-bookings").style.display = target === "bookings" ? "" : "none";
+    document.getElementById("panel-profile").style.display = target === "profile" ? "" : "none";
   });
 });
 
 // Handle URL hash for direct navigation
-if (window.location.hash === '#profile') {
+if (window.location.hash === "#profile") {
   document.querySelector('[data-panel="profile"]').click();
-} else if (window.location.hash === '#bookings') {
+} else if (window.location.hash === "#bookings") {
   document.querySelector('[data-panel="bookings"]').click();
 }
 
@@ -720,43 +742,59 @@ async function loadBookings() {
     const res = await fetch(`${DASH_API}/bookings`, {
       headers: { Authorization: "Bearer " + token }
     });
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem("token");
+      dashRedirectToLogin();
+      return;
+    }
+
     const data = await res.json();
     const tbody = document.getElementById("bookingsBody");
+    const tableWrap = tbody.parentElement.parentElement;
     const totalEl = document.getElementById("totalBookings");
     const upcomingEl = document.getElementById("upcomingShows");
+    const spentEl = document.getElementById("totalSpent");
+    const rewardsEl = document.getElementById("rewardsPoints");
     const emptyState = document.getElementById("emptyState");
 
     tbody.innerHTML = "";
 
     if (!res.ok) {
-      tbody.innerHTML = `<tr><td colspan="6" class="db-empty">❌ ${data.message || "Failed"}</td></tr>`;
+      tableWrap.style.display = "";
+      tbody.innerHTML = `<tr><td colspan="7" class="db-empty">❌ ${escDashHtml(data.message || "Failed")}</td></tr>`;
       return;
     }
 
-    if (data.length === 0) {
-      tbody.parentElement.parentElement.style.display = "none"; // hide table
+    if (!Array.isArray(data) || data.length === 0) {
+      tableWrap.style.display = "none";
       emptyState.style.display = "block";
       totalEl.textContent = "0";
+      upcomingEl.textContent = "0";
+      if (spentEl) spentEl.textContent = "₹0";
+      if (rewardsEl) rewardsEl.textContent = "0 pts";
       return;
     }
 
+    tableWrap.style.display = "";
     emptyState.style.display = "none";
     totalEl.textContent = data.length;
 
-    // Count upcoming: bookings with future dates embedded in show string
     let upcoming = 0;
     let spent = 0;
+    const todayIso = (() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    })();
 
     data.forEach((b, i) => {
-      const showParts = b.show.split(" | ");
+      const showParts = String(b.show || "").split(" | ");
       const movie     = showParts[0] || b.show;
       const venue     = showParts[1] || "—";
       const dateStr   = showParts[3] || "";
+      const timeStr   = showParts[4] || "";
 
-      if (b.status === "PAID") spent += (b.amount || 0);
-      try {
-        if (new Date(dateStr) >= new Date()) upcoming++;
-      } catch {}
+      if (b.status === "PAID" || b.status === "USED") spent += Number(b.amount || 0);
+      if (b.status === "PAID" && dateStr >= todayIso) upcoming++;
 
       const statusClass = {
         PAID:      "db-badge-success",
@@ -769,15 +807,15 @@ async function loadBookings() {
       tr.id = `row-${b.id}`;
       tr.innerHTML = `
         <td>${i + 1}</td>
-        <td><strong>${movie}</strong></td>
-        <td>${venue}</td>
-        <td style="font-size:.8rem;color:var(--muted)">${dateStr || "—"}</td>
-        <td>${b.seat}</td>
-        <td><span class="db-badge ${statusClass}">${b.status}</span></td>
+        <td><strong>${escDashHtml(movie)}</strong></td>
+        <td>${escDashHtml(venue)}</td>
+        <td style="font-size:.8rem;color:var(--muted)">${escDashHtml(dateStr)}${timeStr ? ` · ${escDashHtml(timeStr)}` : ""}</td>
+        <td>${escDashHtml(b.seat)}</td>
+        <td><span class="db-badge ${statusClass}">${escDashHtml(b.status)}</span></td>
         <td style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">
           ${b.status === "PAID" || b.status === "USED"
             ? `<button class="db-action-btn" onclick="showQR('${b.id}', this)" style="background:rgba(248,68,100,.12);color:#F84464;border:1px solid rgba(248,68,100,.25)">🔍 QR</button>` : ""}
-          ${b.status === "PAID"
+          ${b.status === "PAID" || b.status === "PENDING"
             ? `<button class="db-action-btn" onclick="cancelBooking('${b.id}', this)" style="background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.25)">✕ Cancel</button>` : ""}
         </td>
       `;
@@ -785,8 +823,11 @@ async function loadBookings() {
     });
 
     upcomingEl.textContent = upcoming;
+    if (spentEl) spentEl.textContent = `₹${spent}`;
+    if (rewardsEl) rewardsEl.textContent = `${Math.floor(spent / 20)} pts`;
 
   } catch (err) {
+    if (String(err?.message).includes("Redirecting")) return;
     console.error("Error loading bookings:", err);
     document.getElementById("bookingsBody").innerHTML =
       `<tr><td colspan="7" class="db-empty">❌ Server unreachable</td></tr>`;
@@ -795,19 +836,24 @@ async function loadBookings() {
 
 // --- QR Viewer ---
 async function showQR(bookingId, btn) {
+  const existing = document.getElementById(`qr-row-${bookingId}`);
+  if (existing) { existing.remove(); btn.textContent = "🔍 QR"; return; }
   btn.textContent = "…";
   try {
     const res = await fetch(`${DASH_API}/ticket/${bookingId}`, {
       headers: { Authorization: "Bearer " + token }
     });
-    const { qr, ticket } = await res.json();
+    const data = await res.json();
+    if (!res.ok || !data.ticket) {
+      btn.textContent = "🔍 QR";
+      notifyDash(data.message || "Could not load QR pass", "error");
+      return;
+    }
+    const { qr, ticket } = data;
     const tr = document.getElementById(`row-${bookingId}`);
-    // Toggle QR row
-    const existing = document.getElementById(`qr-row-${bookingId}`);
-    if (existing) { existing.remove(); btn.textContent = "🔍 QR"; return; }
     const qrRow = document.createElement("tr");
     qrRow.id = `qr-row-${bookingId}`;
-    
+
     qrRow.innerHTML = `<td colspan="7" style="padding:0">
       <div style="display:flex;background:var(--glass-bg);padding:1.5rem;gap:2rem;align-items:center;border-bottom:1px solid var(--glass-border)">
         <div style="flex-shrink:0;background:#fff;padding:10px;border-radius:12px;box-shadow:0 0 30px rgba(248,68,100,.2)">
@@ -816,100 +862,86 @@ async function showQR(bookingId, btn) {
         <div style="flex:1">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem">
             <div>
-              <div style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Booking ID: ${ticket.bookingId}</div>
-              <div style="font-size:1.3rem;font-weight:800;color:var(--text);margin-top:4px">${ticket.movie}</div>
-              <div style="font-size:.9rem;color:#F84464;font-weight:500">${ticket.venue} • ${ticket.screen}</div>
+              <div style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Booking ID: ${escDashHtml(ticket.bookingId)}</div>
+              <div style="font-size:1.3rem;font-weight:800;color:var(--text);margin-top:4px">${escDashHtml(ticket.movie)}</div>
+              <div style="font-size:.9rem;color:#F84464;font-weight:500">${escDashHtml(ticket.venue)} • ${escDashHtml(ticket.screen)}</div>
             </div>
             <div style="text-align:right">
-              <div style="font-size:1.1rem;font-weight:700">${ticket.date}</div>
-              <div style="font-size:.9rem;color:var(--muted)">${ticket.time}</div>
+              <div style="font-size:1.1rem;font-weight:700">${escDashHtml(ticket.date)}</div>
+              <div style="font-size:.9rem;color:var(--muted)">${escDashHtml(ticket.time)}</div>
             </div>
           </div>
           <div style="display:flex;gap:2rem;padding-top:1rem;border-top:1px dashed rgba(255,255,255,.1)">
             <div>
               <div style="font-size:.75rem;color:var(--muted)">SEATS</div>
-              <div style="font-size:1rem;font-weight:600">${ticket.seats.join(', ')}</div>
+              <div style="font-size:1rem;font-weight:600">${escDashHtml((ticket.seats || []).join(", "))}</div>
             </div>
             <div>
               <div style="font-size:.75rem;color:var(--muted)">PASSENGER</div>
-              <div style="font-size:1rem;font-weight:600">${ticket.passenger}</div>
+              <div style="font-size:1rem;font-weight:600">${escDashHtml(ticket.passenger)}</div>
             </div>
             <div style="flex:1;text-align:right">
-              <span class="db-badge ${ticket.status === 'PAID' ? 'db-badge-success' : 'db-badge-used'}" style="font-size:.85rem;padding:6px 14px">${ticket.status}</span>
+              <span class="db-badge ${ticket.status === "PAID" ? "db-badge-success" : "db-badge-used"}" style="font-size:.85rem;padding:6px 14px">${escDashHtml(ticket.status)}</span>
             </div>
           </div>
         </div>
       </div>
     </td>`;
-    
+
     tr.after(qrRow);
     btn.textContent = "🔍 QR";
-  } catch { btn.textContent = "Error"; }
+  } catch { btn.textContent = "🔍 QR"; notifyDash("Error loading QR pass", "error"); }
 }
 
-// --- Cancel Booking ---
+// --- Cancel Booking (uses user-owned endpoint so any user can cancel their booking) ---
 async function cancelBooking(bookingId, btn) {
-  if (!confirm("Cancel this booking? This cannot be undone.")) return;
+  if (!confirm("Cancel this booking? Your seat will be released immediately.")) return;
   btn.textContent = "…";
   try {
-    const res = await fetch(`${DASH_API}/admin/bookings/${bookingId}/cancel`, {
+    const res = await fetch(`${DASH_API}/bookings/${bookingId}/cancel`, {
       method: "POST",
       headers: { Authorization: "Bearer " + token }
     });
+    const d = await res.json().catch(() => ({}));
     if (res.ok) {
       const row = document.getElementById(`row-${bookingId}`);
       const badge = row.querySelector(".db-badge");
       badge.className = "db-badge db-badge-cancelled";
       badge.textContent = "CANCELLED";
       btn.remove();
-      if (typeof showToast === "function") showToast("Booking cancelled successfully", "info");
+      notifyDash("Booking cancelled successfully", "info");
+      loadBookings();
     } else {
       btn.textContent = "✕ Cancel";
-      if (typeof showToast === "function") showToast("Could not cancel. Try again.", "error");
+      notifyDash(d.message || "Could not cancel. Try again.", "error");
     }
-  } catch { btn.textContent = "Error"; }
+  } catch { btn.textContent = "✕ Cancel"; notifyDash("Could not reach server", "error"); }
 }
 
 // Refresh
 document.getElementById("refreshBtn").addEventListener("click", loadBookings);
 
 // --- Socket.IO realtime ---
-// Socket is already initialized in js/script.js, we just attach our specific listeners here.
-if (typeof socket !== 'undefined' && socket) {
+if (typeof socket !== "undefined" && socket) {
   socket.on("connect", () => console.log("✅ Dashboard Socket connected"));
   socket.on("bookingCreated", (booking) => {
-    if (typeof showToast === "function") showToast(`🎟️ Booking confirmed — Seat ${booking.seat}`);
+    notifyDash(`🎟️ Booking confirmed — Seat ${booking.seat}`, "success");
     loadBookings();
   });
 }
 
-function showToast(message) {
+function notifyDash(message, type = "info") {
+  if (typeof window.showToast === "function") {
+    window.showToast(message, type);
+    return;
+  }
   const toast = document.getElementById("toast");
   toast.textContent = message;
   toast.classList.add("show");
   setTimeout(() => toast.classList.remove("show"), 3500);
 }
 
-// --- Theme ---
-document.getElementById("themeToggle").addEventListener("click", () => {
-  const isLight = document.documentElement.classList.toggle("light");
-  localStorage.setItem("spoton-theme", isLight ? "light" : "dark");
-  document.getElementById("themeToggle").textContent = isLight ? "☀️" : "🌙";
-});
-(function() {
-  if (localStorage.getItem("spoton-theme") === "light") {
-    document.documentElement.classList.add("light");
-    document.getElementById("themeToggle").textContent = "☀️";
-  }
-})();
-
-// --- Logout ---
-document.getElementById("logoutBtn").addEventListener("click", () => {
-  localStorage.clear();
-  location.href = "login.html";
-});
-
-// Initial load
+// Note: #themeToggle and #logoutBtn click listeners + saved theme load are already handled cleanly by js/script.js (no duplicate listeners!)
 loadBookings();
 </script>
 </body>

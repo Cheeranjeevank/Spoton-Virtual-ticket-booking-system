@@ -1167,9 +1167,9 @@ html.light {
    ============================================= */
 #priceSummaryBar {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 55;
-  background: rgba(8,12,22,.97);
+  background: rgba(20,20,31,.97);
   backdrop-filter: blur(20px);
-  border-top: 1px solid rgba(96,165,250,.2);
+  border-top: 1px solid rgba(248,68,100,.25);
   padding: .8rem 1.4rem;
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   transform: translateY(100%);
@@ -1268,8 +1268,6 @@ html.light {
 
 
 /* ===== BMS THEME OVERRIDES ===== */
-body { background: #1C1C28; }
-
 :root {
   --bg: #1C1C28;
   --glass-bg: rgba(255,255,255,0.05);
@@ -1285,6 +1283,20 @@ body { background: #1C1C28; }
   --gold-2: #B8960C;
   --glow: 0 0 20px rgba(248,68,100,0.3);
 }
+
+html.light {
+  --bg: radial-gradient(circle at top, #eef2ff, #f8fafc);
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(15, 23, 42, 0.12);
+  --text: #0f172a;
+  --muted: #475569;
+  --primary: #F84464;
+  --secondary: #e02d4f;
+  --shadow: 0 10px 25px rgba(2, 6, 23, 0.10);
+  --glow: 0 0 18px rgba(248, 68, 100, 0.22);
+}
+
+body { background: var(--bg); color: var(--text); }
 
 .sp-logo span,
 .db-logo span {

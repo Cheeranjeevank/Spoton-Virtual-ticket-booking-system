@@ -333,6 +333,52 @@ const authCard = document.querySelector(".auth-card");
 const tabs = document.querySelectorAll(".tab");
 const forms = document.querySelectorAll("form");
 
+function getSafeNextUrl() {
+  const raw = new URLSearchParams(location.search).get("next") || "";
+  if (/^[a-zA-Z0-9_-]+\.html(\?[^#]*)?$/.test(raw) && !raw.startsWith("login.html")) {
+    return raw;
+  }
+  return "movies.html";
+}
+
+function isTokenLocallyValid(tok) {
+  try {
+    if (!tok || tok.split(".").length < 2) return false;
+    const payload = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.exp !== "number" || payload.exp * 1000 > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+/* Auto-resume valid logged-in session unless explicitly switching accounts */
+(async function checkExistingSession() {
+  const params = new URLSearchParams(location.search);
+  if (params.get("switch") === "1" || params.get("force") === "1") return;
+  const existing = localStorage.getItem("token");
+  if (!existing || !isTokenLocallyValid(existing)) {
+    localStorage.removeItem("token");
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/auth/refresh`, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + existing },
+      signal: AbortSignal.timeout(4000)
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.token) localStorage.setItem("token", data.token);
+      if (data.user) localStorage.setItem("user", JSON.stringify(data.user));
+      window.location.replace(getSafeNextUrl());
+    } else if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem("token");
+    }
+  } catch {
+    /* Server temporarily unreachable or aborted — keep form usable */
+  }
+})();
+
 // -------- Toggle between Login & Signup --------
 tabs.forEach(tab => {
   tab.addEventListener("click", () => {
@@ -424,8 +470,8 @@ document.getElementById("loginForm").addEventListener("submit", async (e) => {
     messageBox.classList.add("success");
 
     setTimeout(() => {
-      window.location.href = "movies.html";
-    }, 1000);
+      window.location.replace(getSafeNextUrl());
+    }, 650);
 
   } catch (err) {
     messageBox.textContent = err.message;

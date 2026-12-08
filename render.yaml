@@ -1,0 +1,25 @@
+databases:
+  - name: spoton-db
+    databaseName: spoton_db
+    plan: free
+
+services:
+  - type: web
+    name: spoton-cinema
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5507
+      - key: DB_SSL
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: spoton-db
+          property: connectionString

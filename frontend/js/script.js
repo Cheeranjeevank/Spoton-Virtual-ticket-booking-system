@@ -25,11 +25,61 @@ console.log("🌍 API Base:", window.API_BASE);
 
 
 /* ---------- SOCKET.IO (GLOBAL) ---------- */
+function spotonParseJwt(tok) {
+  try {
+    if (!tok || typeof tok !== "string" || tok.split(".").length < 2) return null;
+    const base64 = tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(base64));
+  } catch {
+    return null;
+  }
+}
+
+function spotonIsTokenExpired(tok) {
+  const payload = spotonParseJwt(tok);
+  if (!payload) return true;
+  if (typeof payload.exp === "number" && payload.exp * 1000 <= Date.now()) return true;
+  return false;
+}
+
+function spotonGetValidToken() {
+  const tok = localStorage.getItem("token");
+  if (!tok || spotonIsTokenExpired(tok)) {
+    localStorage.removeItem("token");
+    return null;
+  }
+  return tok;
+}
+
+function spotonRedirectToLogin(targetUrl) {
+  const fallbackNext = (location.pathname.split("/").pop() || "movies.html") + (location.search || "");
+  const rawNext = typeof targetUrl === "string" && targetUrl ? targetUrl : fallbackNext;
+  const safe = /^[a-zA-Z0-9_-]+\.html(\?.*)?$/.test(rawNext) ? rawNext : "movies.html";
+  location.replace(`login.html?next=${encodeURIComponent(safe)}`);
+}
+
+function spotonClearSession() {
+  [
+    "token", "user", "selectedMovie", "selectedVenue", "selectedScreen",
+    "selectedDate", "selectedTime", "selectedSeats", "selectedSnacks", "lastBooking"
+  ].forEach(k => localStorage.removeItem(k));
+}
+
+window.spotonParseJwt = spotonParseJwt;
+window.spotonIsTokenExpired = spotonIsTokenExpired;
+window.spotonGetValidToken = spotonGetValidToken;
+window.spotonRedirectToLogin = spotonRedirectToLogin;
+window.spotonClearSession = spotonClearSession;
+
 let socket = null;
 try {
   if (typeof io !== "undefined") {
     socket = io(window.API_BASE.replace("/api", ""), {
       transports: ["websocket", "polling"]
+    });
+    socket.on("connect", () => {
+      const validTok = spotonGetValidToken();
+      if (validTok) socket.emit("authenticate", validTok);
     });
   }
 } catch (err) {
@@ -42,21 +92,30 @@ try {
 =========================================================== */
 
 function requireAuth() {
-  const token = localStorage.getItem("token");
+  const token = spotonGetValidToken();
   if (!token) {
-    location.href = "login.html";
+    spotonRedirectToLogin();
     return null;
   }
   return token;
 }
 
 function logout() {
-  localStorage.clear();
-  location.href = "login.html";
+  spotonClearSession();
+  location.replace("login.html?switch=1");
 }
 
+window.requireAuth = requireAuth;
+window.logout = logout;
+
 const logoutBtn = document.getElementById("logoutBtn");
-if (logoutBtn) logoutBtn.addEventListener("click", logout);
+if (logoutBtn && !logoutBtn.dataset.spBound) {
+  logoutBtn.dataset.spBound = "1";
+  logoutBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    logout();
+  });
+}
 
 
 /* ===========================================================

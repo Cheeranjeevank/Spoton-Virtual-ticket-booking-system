@@ -68,9 +68,12 @@
 <body class="neon-page">
 
   <header class="sn-header">
-    <a href="seatselection.html" class="sn-logo">Spot<span>On.</span></a>
+    <a href="movies.html" class="sn-logo">Spot<span>On.</span></a>
     <div style="font-size:.82rem;color:var(--muted)" id="snackMovieMeta">—</div>
-    <button id="themeToggle" style="background:none;border:1px solid var(--glass-border);border-radius:8px;padding:.3rem .6rem;color:var(--text);cursor:pointer">🌙</button>
+    <div style="display:flex;gap:.5rem;align-items:center">
+      <a href="seatselection.html" class="btn-skip" style="padding:.35rem .75rem;text-decoration:none;font-size:.8rem">← Seats</a>
+      <button id="themeToggle" style="background:none;border:1px solid var(--glass-border);border-radius:8px;padding:.3rem .6rem;color:var(--text);cursor:pointer">🌙</button>
+    </div>
   </header>
 
   <main class="sn-main">
@@ -104,10 +107,26 @@
 
 <script>
 /* ── GUARDS ─────────────────────────────────────────────── */
+function isSnackTokValid(t) {
+  try {
+    const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof p.exp !== "number" || p.exp * 1000 > Date.now();
+  } catch { return false; }
+}
+const snackToken = localStorage.getItem("token");
+if (!snackToken || !isSnackTokValid(snackToken)) {
+  localStorage.removeItem("token");
+  location.replace("login.html?next=snacks.html");
+  throw new Error("Redirecting");
+}
+
 const movie   = localStorage.getItem("selectedMovie");
 const venueStr = localStorage.getItem("selectedVenue");
 const screen  = localStorage.getItem("selectedScreen");
-if (!movie || !venueStr || !screen) location.href = "venues.html";
+if (!movie || !venueStr || !screen) {
+  location.replace("venues.html");
+  throw new Error("Redirecting");
+}
 
 /* ── META STRIP ─────────────────────────────────────────── */
 document.getElementById("snackMovieMeta").textContent =

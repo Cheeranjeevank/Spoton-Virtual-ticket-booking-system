@@ -225,7 +225,7 @@
 
   <!-- NAV -->
   <header class="nav-header">
-    <a href="venues.html" class="logo-link"><h1 class="logo">🎟️ SpotOn</h1></a>
+    <a href="movies.html" class="logo-link"><h1 class="logo">🎟️ SpotOn</h1></a>
     <div style="display:flex;gap:.5rem;align-items:center">
       <button id="backBtn" class="btn-secondary">← Back</button>
       <button id="logoutBtn" class="btn-secondary">Logout</button>
@@ -272,14 +272,24 @@ function getApiBase() {
 const API_BASE = getApiBase();
 
 /* ── GUARDS ───────────────────────────────────────────────── */
+function isScrTokValid(t) {
+  try {
+    const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof p.exp !== "number" || p.exp * 1000 > Date.now();
+  } catch { return false; }
+}
 const token = localStorage.getItem("token");
-if (!token) location.href = "login.html";
+if (!token || !isScrTokValid(token)) {
+  localStorage.removeItem("token");
+  location.replace("login.html?next=screens.html");
+  throw new Error("Redirecting");
+}
 
 const selectedVenue = JSON.parse(localStorage.getItem("selectedVenue") || "null");
-if (!selectedVenue?.name) location.href = "venues.html";
+if (!selectedVenue?.name) { location.replace("venues.html"); throw new Error("Redirecting"); }
 
 const selectedMovie = localStorage.getItem("selectedMovie");
-if (!selectedMovie) location.href = "movies.html";
+if (!selectedMovie) { location.replace("movies.html"); throw new Error("Redirecting"); }
 
 /* clear stale picks */
 localStorage.removeItem("selectedScreen");
@@ -295,7 +305,8 @@ document.getElementById("venueLabel").innerHTML =
 /* ── NAV BUTTONS ──────────────────────────────────────────── */
 document.getElementById("backBtn").onclick = () => location.href = "venues.html";
 document.getElementById("logoutBtn").onclick = () => {
-  localStorage.clear(); location.href = "login.html";
+  if (window.logout) window.logout();
+  else { localStorage.removeItem("token"); location.replace("login.html?switch=1"); }
 };
 
 /* ── STATE ────────────────────────────────────────────────── */
@@ -304,6 +315,10 @@ let activeDate  = null;
 let activeScreen = null;
 let activeTime  = null;
 
+function toLocalIsoDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /* ── DATE STRIP (next 14 days) ────────────────────────────── */
 const strip = document.getElementById("dateStrip");
 
@@ -311,7 +326,7 @@ for (let i = 0; i < 14; i++) {
   const d = new Date();
   d.setDate(d.getDate() + i);
 
-  const iso   = d.toISOString().split("T")[0];
+  const iso   = toLocalIsoDate(d);
   const day   = d.toLocaleDateString("en-US", { weekday: "short" });
   const num   = d.getDate();
   const mon   = d.toLocaleDateString("en-US", { month: "short" });

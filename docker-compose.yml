@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: spoton_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-spoton_local_pass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - spoton_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d spoton_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  spoton:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${PORT:-5507}:5507"
+    environment:
+      NODE_ENV: production
+      PORT: 5507
+      JWT_SECRET: ${JWT_SECRET:-change_this_jwt_secret_in_production}
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-spoton_local_pass}@postgres:5432/spoton_db
+      DB_SSL: "false"
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+
+volumes:
+  spoton_pgdata:

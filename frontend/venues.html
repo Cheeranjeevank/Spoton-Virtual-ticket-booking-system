@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>SpotOn — Select Theatre</title>
   <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+  <script src="js/toast.js"></script>
   <style>
     /* ── SHELL ───────────────────────────────────────────── */
     body { background: var(--bg); min-height: 100vh; }
@@ -188,14 +190,50 @@
     .sr-times { display: flex; flex-wrap: wrap; gap: .45rem; }
 
     .t-chip {
-      padding: .42rem .9rem;
+      padding: .45rem .85rem;
       border-radius: 10px;
       border: 1px solid var(--glass-border);
       background: rgba(255,255,255,.05);
-      font-size: .85rem; font-weight: 500;
+      font-size: .85rem; font-weight: 600;
       color: var(--text); cursor: pointer;
       position: relative; overflow: hidden;
       transition: all .2s ease;
+      display: inline-flex; flex-direction: column; align-items: center; gap: .18rem;
+      min-width: 96px;
+    }
+    .t-heat {
+      font-size: .64rem; font-weight: 700; letter-spacing: .02em;
+    }
+    .t-chip.heat-avail { border-color: rgba(61,168,74,.45); }
+    .t-chip.heat-avail .t-heat { color: #4ade80; }
+    .t-chip.heat-fast { border-color: rgba(245,158,11,.55); }
+    .t-chip.heat-fast .t-heat { color: #fbbf24; }
+    .t-chip.heat-almost { border-color: rgba(248,68,100,.6); }
+    .t-chip.heat-almost .t-heat { color: #FF6B88; }
+    .t-chip.heat-sold { opacity: .65; border-color: rgba(255,255,255,.15); cursor: not-allowed; }
+    .t-chip.heat-sold .t-heat { color: #9ca3af; }
+    .t-chip.heat-lapsed { opacity: .42; border-color: rgba(255,255,255,.1); cursor: not-allowed; }
+    .t-chip.heat-lapsed .t-heat { color: #9ca3af; }
+    .discover-btn {
+      padding: .38rem .85rem; border-radius: 999px;
+      border: 1px solid rgba(56,189,248,.45); background: rgba(56,189,248,.12);
+      color: #7dd3fc; font-size: .78rem; font-weight: 700; cursor: pointer;
+      transition: all .2s;
+    }
+    .discover-btn:hover { background: rgba(56,189,248,.24); color: #fff; }
+    .src-badge {
+      padding: .14rem .45rem; border-radius: 999px; font-size: .64rem; font-weight: 700;
+      background: rgba(56,189,248,.14); border: 1px solid rgba(56,189,248,.35); color: #7dd3fc;
+    }
+    .t-notify-btn {
+      padding: .35rem .65rem; border-radius: 8px;
+      border: 1px solid rgba(248,68,100,.45); background: rgba(248,68,100,.14);
+      color: #FF6B88; font-size: .72rem; font-weight: 700; cursor: pointer;
+    }
+    .t-notify-btn:hover { background: rgba(248,68,100,.26); color: #fff; }
+    .sr-tag-pill {
+      padding: .12rem .45rem; border-radius: 999px; font-size: .62rem;
+      background: rgba(248,68,100,.12); border: 1px solid rgba(248,68,100,.28); color: #FF6B88;
     }
     .t-chip::before {
       content: "";
@@ -203,8 +241,8 @@
       background: linear-gradient(135deg, rgba(248,68,100,.15), rgba(255,107,136,.1));
       opacity: 0; transition: opacity .2s;
     }
-    .t-chip:hover::before { opacity: 1; }
-    .t-chip:hover {
+    .t-chip:hover:not(.heat-sold)::before { opacity: 1; }
+    .t-chip:hover:not(.heat-sold) {
       border-color: rgba(248,68,100,.6);
       transform: translateY(-3px);
       box-shadow: 0 0 18px rgba(248,68,100,.4);
@@ -296,7 +334,13 @@
 
   <!-- VENUE LIST -->
   <div class="venues-wrap">
-    <p class="section-label">Theatres near you — <span id="cityLabel">All Cities</span></p>
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;margin-bottom:.85rem">
+      <p class="section-label" style="margin:0">Theatres in <span id="cityLabel" style="color:#fff">All Cities</span></p>
+      <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+        <button type="button" class="discover-btn" id="toggleCityScopeBtn">Show All Cities</button>
+        <button type="button" class="discover-btn" id="discoverTheatresBtn">📡 Sync Real Theatres Nearby</button>
+      </div>
+    </div>
     <div id="venuesContainer"></div>
     <p id="pageMsg"></p>
   </div>
@@ -321,11 +365,24 @@ function getApiBase() {
 const API_BASE = getApiBase();
 
 /* ── GUARDS ─────────────────────────────────────────────── */
+function _isJwtExpired(tok) {
+  try {
+    const p = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof p.exp === 'number' && p.exp * 1000 <= Date.now();
+  } catch { return true; }
+}
 const token = localStorage.getItem("token");
-if (!token) location.href = "login.html";
+if (!token || _isJwtExpired(token)) {
+  localStorage.removeItem("token");
+  location.replace("login.html?next=venues.html");
+  throw new Error("Redirecting");
+}
 
 const selectedMovie = localStorage.getItem("selectedMovie");
-if (!selectedMovie) location.href = "movies.html";
+if (!selectedMovie) {
+  location.replace("movies.html");
+  throw new Error("Redirecting");
+}
 
 /* clear stale downstream picks */
 localStorage.removeItem("selectedVenue");
@@ -338,20 +395,46 @@ document.getElementById("msMovieName").textContent = selectedMovie;
 
 /* ── NAV ────────────────────────────────────────────────── */
 document.getElementById("backBtn").onclick   = () => location.href = "movies.html";
-document.getElementById("logoutBtn").onclick = () => { localStorage.clear(); location.href = "login.html"; };
+document.getElementById("logoutBtn").onclick = () => {
+  [
+    "token", "user", "selectedMovie", "selectedVenue", "selectedScreen",
+    "selectedDate", "selectedTime", "selectedSeats", "selectedSnacks", "lastBooking"
+  ].forEach(k => localStorage.removeItem(k));
+  location.replace("login.html?switch=1");
+};
 
 /* ── STATE ──────────────────────────────────────────────── */
-let allVenues  = [];          // [{ name, location, image }]
-let showData   = {};          // { venueName: { screenName: [times] } }
-let activeDate = null;
-let selection  = { venue: null, screen: null, time: null, venueMeta: null };
+let allVenues   = [];          // [{ name, location, city, latitude, longitude, source, image }]
+let showData    = {};          // { venueName: { screenName: { times, tags, statsByTime } } }
+let activeDate  = null;
+let showAllCities = false;
+let selection   = { venue: null, screen: null, time: null, venueMeta: null };
+const selectedCity = localStorage.getItem("selectedCity") || "Coimbatore";
+const userGeo = (() => {
+  try { return JSON.parse(localStorage.getItem("spotonGeo") || "null"); }
+  catch { return null; }
+})();
 
-/* ── DATE STRIP ─────────────────────────────────────────── */
+function toLocalIsoDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function distanceKm(lat1, lon1, lat2, lon2) {
+  if (![lat1, lon1, lat2, lon2].every(n => typeof n === "number" && Number.isFinite(n))) return null;
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+  return (2 * R * Math.asin(Math.sqrt(a))).toFixed(1);
+}
+
+/* ── DATE STRIP (no UTC off-by-one drift) ───────────────── */
 const strip = document.getElementById("dateStrip");
 for (let i = 0; i < 14; i++) {
   const d = new Date();
   d.setDate(d.getDate() + i);
-  const iso = d.toISOString().split("T")[0];
+  const iso = toLocalIsoDate(d);
   const day = d.toLocaleDateString("en-US", { weekday: "short" });
   const num = d.getDate();
   const mon = d.toLocaleDateString("en-US", { month: "short" });
@@ -368,7 +451,7 @@ for (let i = 0; i < 14; i++) {
   strip.appendChild(chip);
 }
 
-function selectDate(iso, el) {
+async function selectDate(iso, el) {
   document.querySelectorAll(".date-chip").forEach(c => c.classList.remove("active"));
   el.classList.add("active");
   activeDate = iso;
@@ -379,34 +462,89 @@ function selectDate(iso, el) {
   localStorage.removeItem("selectedScreen");
   localStorage.removeItem("selectedVenue");
   hideProceedBar();
+  await Promise.all(allVenues.map(v => fetchShowData(v.name)));
   renderAllTimings();
 }
 
-/* ── LOAD VENUES ────────────────────────────────────────── */
+function updateCityScopeUI() {
+  const label = document.getElementById("cityLabel");
+  const toggleBtn = document.getElementById("toggleCityScopeBtn");
+  const isFiltered = !showAllCities && selectedCity && selectedCity !== "All Cities";
+  label.textContent = isFiltered ? selectedCity : "All Cities";
+  toggleBtn.textContent = isFiltered ? "Show All Cities" : `Filter: ${selectedCity}`;
+}
+
+document.getElementById("toggleCityScopeBtn").onclick = () => {
+  showAllCities = !showAllCities;
+  updateCityScopeUI();
+  loadVenues();
+};
+
+document.getElementById("discoverTheatresBtn").onclick = async () => {
+  const btn = document.getElementById("discoverTheatresBtn");
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "⏳ Discovering…";
+  try {
+    const cityToSearch = showAllCities || selectedCity === "All Cities" ? "Coimbatore" : selectedCity;
+    const res = await fetch(`${API_BASE}/theatres/discover`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        city: cityToSearch,
+        ...(userGeo?.lat && userGeo?.lon ? { lat: userGeo.lat, lon: userGeo.lon } : {})
+      })
+    });
+    const d = await res.json();
+    if (window.showToast) window.showToast(d.message || "Synced real theatres!", "success");
+    await loadVenues();
+  } catch {
+    if (window.showToast) window.showToast("Could not discover theatres right now", "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+};
+
+/* ── LOAD VENUES FROM DB ────────────────────────────────── */
 async function loadVenues() {
+  updateCityScopeUI();
   const msg = document.getElementById("pageMsg");
   msg.innerHTML = `<span class="pulse">Loading theatres…</span>`;
 
   try {
-    const res  = await fetch(`${API_BASE}/theatres`, { headers: { Authorization: `Bearer ${token}` } });
+    const cityQ = (!showAllCities && selectedCity && selectedCity !== "All Cities" && selectedCity !== "Near You")
+      ? `?city=${encodeURIComponent(selectedCity)}`
+      : "";
+    const res  = await fetch(`${API_BASE}/theatres${cityQ}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem("token");
+      location.replace("login.html?next=venues.html");
+      return;
+    }
     const data = await res.json();
+    allVenues = Array.isArray(data) ? data : [];
 
-    allVenues = Array.isArray(data) && data.length ? data : [
-      { name: "PVR Cinemas",    location: "Chennai",     image: "PVR.jpg"      },
-      { name: "INOX City Center", location: "Coimbatore", image: "INOX.jpeg"   },
-      { name: "Sathyam Cinemas",location: "Madurai",     image: "SATHYAM.png" },
-      { name: "Luxe IMAX",      location: "Bangalore",   image: "IMAX.jpeg"   }
-    ];
+    if (allVenues.length === 0) {
+      document.getElementById("venuesContainer").innerHTML = "";
+      msg.textContent = `No theatres loaded for ${selectedCity}. Click "Sync Real Theatres Nearby" above to pull physical cinemas.`;
+      return;
+    }
+
+    if (userGeo?.lat && userGeo?.lon) {
+      allVenues.sort((a, b) => {
+        const da = parseFloat(distanceKm(userGeo.lat, userGeo.lon, a.latitude, a.longitude) ?? 9999);
+        const db = parseFloat(distanceKm(userGeo.lat, userGeo.lon, b.latitude, b.longitude) ?? 9999);
+        return da - db;
+      });
+    }
 
     msg.textContent = "";
     buildVenueCards();
 
-    /* Prefetch show-data for all venues in parallel */
-    await Promise.all(allVenues.map(v => fetchShowData(v.name)));
-
-    /* auto-pick today */
-    const todayChip = strip.querySelector(".date-chip");
-    if (todayChip) todayChip.click();
+    /* auto-pick today (fetches live heat stats + renders timings) */
+    const activeChip = strip.querySelector(".date-chip.active") || strip.querySelector(".date-chip");
+    if (activeChip) await selectDate(activeChip.dataset.iso, activeChip);
 
   } catch (err) {
     msg.textContent = "Failed to load theatres.";
@@ -414,14 +552,24 @@ async function loadVenues() {
   }
 }
 
-/* ── FETCH SHOW DATA PER VENUE ──────────────────────────── */
+/* ── FETCH SHOW DATA + LIVE HEAT PER VENUE ──────────────── */
 async function fetchShowData(venueName) {
   try {
-    const res  = await fetch(`${API_BASE}/showdata/${encodeURIComponent(venueName)}`,
+    const qs = activeDate
+      ? `?includeStats=1&movie=${encodeURIComponent(selectedMovie)}&date=${encodeURIComponent(activeDate)}`
+      : `?includeStats=1&movie=${encodeURIComponent(selectedMovie)}`;
+    const res  = await fetch(`${API_BASE}/showdata/${encodeURIComponent(venueName)}${qs}`,
       { headers: { Authorization: `Bearer ${token}` } });
     const data = await res.json();
-    if (data && typeof data === "object" && !data.message) {
-      showData[venueName] = data; // { screenName: [times] }
+    if (data && data.screens) {
+      showData[venueName] = data.screens;
+    } else if (data && typeof data === "object" && !data.message) {
+      /* Wrap legacy format gracefully */
+      const wrapped = {};
+      Object.entries(data).forEach(([scr, times]) => {
+        wrapped[scr] = { times, tags: ["Dolby"], statsByTime: {} };
+      });
+      showData[venueName] = wrapped;
     }
   } catch (e) { /* ignore */ }
 }
@@ -436,22 +584,31 @@ function buildVenueCards() {
     const card   = document.createElement("div");
     card.className  = "venue-card";
     card.dataset.venue = v.name;
+    const dist = userGeo ? distanceKm(userGeo.lat, userGeo.lon, v.latitude, v.longitude) : null;
+    const mapsUrl = (v.latitude && v.longitude)
+      ? `https://www.openstreetmap.org/?mlat=${v.latitude}&mlon=${v.longitude}#map=16/${v.latitude}/${v.longitude}`
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.name + " " + (v.location || ""))}`;
+    const srcLabel = v.source === "OSM" ? "OSM Verified" : v.source === "ADMIN" ? "Partner Hall" : v.source === "DIRECTORY" ? "Directory" : "SpotOn Partner";
 
     card.innerHTML = `
       <div class="vc-top">
         <div class="vc-img-wrap">
-          <img class="vc-img" src="${v.image}" alt="${v.name}"
+          <img class="vc-img" src="${escHtml(v.image || 'PVR.jpg')}" alt="${escHtml(v.name)}"
                onerror="this.src='assets/default-venue.png'" />
           <div class="vc-img-overlay"></div>
         </div>
         <div class="vc-info">
-          <h3 class="vc-name">🎬 ${v.name}</h3>
-          <div class="vc-loc">📍 ${v.location}</div>
-          <div class="vc-rating">⭐ 4.5 &nbsp;· &nbsp;Premium</div>
+          <h3 class="vc-name">🎬 ${escHtml(v.name)} <span class="src-badge">${srcLabel}</span></h3>
+          <div class="vc-loc">
+            📍 ${escHtml(v.location || v.city || "Nearby")}
+            ${dist ? ` · <strong style="color:#7dd3fc">${dist} km away</strong>` : ""}
+            · <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" style="color:#FF6B88;text-decoration:none;font-weight:600">Map ↗</a>
+          </div>
+          <div class="vc-rating">⭐ 4.5 &nbsp;· &nbsp;${v.screenCount || 1} Screen(s)</div>
           <div class="vc-tags">
             <span class="vc-tag">Dolby Atmos</span>
             <span class="vc-tag">4K</span>
-            <span class="vc-tag">M-Ticket</span>
+            <span class="vc-tag">3D Seat Preview</span>
           </div>
         </div>
       </div>
@@ -460,58 +617,136 @@ function buildVenueCards() {
       </div>
     `;
 
-    document.getElementById("venuesContainer").appendChild(card);
+    container.appendChild(card);
   });
 }
 
-/* ── RENDER TIMINGS for all venues on date change ─────────── */
+let activeFilter = "all";
+
+/* ── RENDER TIMINGS + HEAT BADGES FOR ALL VENUES ────────── */
 function renderAllTimings() {
   allVenues.forEach(v => {
     const safeId  = v.name.replace(/\s+/g, "-");
     const showsEl = document.getElementById(`shows-${safeId}`);
+    const cardEl  = showsEl?.closest(".venue-card");
     if (!showsEl) return;
 
-    const screens = showData[v.name]; // { screenName: [times] }
+    const screens = showData[v.name];
 
     if (!screens || Object.keys(screens).length === 0) {
+      if (cardEl) cardEl.style.display = activeFilter === "all" ? "" : "none";
       showsEl.innerHTML = `<p class="no-date-msg" style="color:var(--muted)">No shows available at this theatre.</p>`;
       return;
     }
 
     let html = "";
-    Object.entries(screens).forEach(([screen, times]) => {
-      if (!Array.isArray(times) || times.length === 0) return;
-      const safeScreen = `${v.name}|||${screen}`;
+    let visibleScreens = 0;
+
+    Object.entries(screens).forEach(([screen, meta]) => {
+      const times = Array.isArray(meta) ? meta : (meta.times || []);
+      const tags  = Array.isArray(meta.tags) ? meta.tags : ["Dolby"];
+      const stats = meta.statsByTime || {};
+
+      if (!times.length) return;
+      if (activeFilter !== "all") {
+        const hay = `${screen} ${tags.join(" ")}`.toLowerCase();
+        if (!hay.includes(activeFilter)) return;
+      }
+
+      visibleScreens++;
+      const tagHtml = tags.map(tg => `<span class="sr-tag-pill">${escHtml(tg)}</span>`).join("");
+
       html += `
         <div class="screen-row">
-          <div class="sr-label">🖥 ${screen}</div>
+          <div class="sr-label">🖥 ${escHtml(screen)} ${tagHtml}</div>
           <div class="sr-times">
-            ${times.map(t => `
-              <button class="t-chip"
-                data-venue="${escHtml(v.name)}"
-                data-screen="${escHtml(screen)}"
-                data-time="${escHtml(t)}"
-                data-loc="${escHtml(v.location)}"
-                data-img="${escHtml(v.image)}">
-                ${t}
-              </button>
-            `).join("")}
+            ${times.map(t => {
+              const st = stats[t] || { status: "Available", pct: 0 };
+              if (st.lapsed || st.status === "Show Passed") {
+                return `
+                  <button type="button" class="t-chip heat-lapsed" disabled title="This showtime has already passed today">
+                    <span>${escHtml(t)}</span>
+                    <span class="t-heat">Show Passed</span>
+                  </button>`;
+              }
+              const heatCls = st.status === "Sold Out"
+                ? "heat-sold"
+                : st.status === "Almost Full"
+                  ? "heat-almost"
+                  : st.status === "Fast Filling"
+                    ? "heat-fast"
+                    : "heat-avail";
+              const isSelected = selection.venue === v.name && selection.screen === screen && selection.time === t;
+              const heatText = st.status === "Sold Out"
+                ? "Sold Out"
+                : st.pct > 0 ? `${st.status} (${100 - st.pct}% free)` : st.status;
+
+              if (st.status === "Sold Out") {
+                return `
+                  <div style="display:inline-flex;align-items:center;gap:.35rem">
+                    <button type="button" class="t-chip heat-sold" disabled>
+                      <span>${escHtml(t)}</span>
+                      <span class="t-heat">Sold Out</span>
+                    </button>
+                    <button type="button" class="t-notify-btn"
+                      data-waitlist-venue="${escHtml(v.name)}"
+                      data-waitlist-screen="${escHtml(screen)}"
+                      data-waitlist-time="${escHtml(t)}">🔔 Notify Me</button>
+                  </div>`;
+              }
+
+              return `
+                <button type="button" class="t-chip ${heatCls} ${isSelected ? "selected" : ""}"
+                  data-venue="${escHtml(v.name)}"
+                  data-screen="${escHtml(screen)}"
+                  data-time="${escHtml(t)}"
+                  data-loc="${escHtml(v.location || v.city || "")}"
+                  data-img="${escHtml(v.image || "PVR.jpg")}">
+                  <span>${escHtml(t)}</span>
+                  <span class="t-heat">${heatText}</span>
+                </button>`;
+            }).join("")}
           </div>
         </div>
       `;
     });
 
-    showsEl.innerHTML = html || `<p class="no-date-msg">No shows on this day.</p>`;
+    if (cardEl) cardEl.style.display = (activeFilter !== "all" && visibleScreens === 0) ? "none" : "";
+    showsEl.innerHTML = html || `<p class="no-date-msg">No matching shows on this day.</p>`;
   });
 }
 
 function escHtml(str) {
-  return String(str).replace(/"/g, "&quot;");
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
-/* ── TIME CHIP CLICK ─────────────────────────────────────── */
-document.addEventListener("click", e => {
-  const chip = e.target.closest(".t-chip");
+/* ── TIME CHIP & WAITLIST CLICK ──────────────────────────── */
+document.addEventListener("click", async e => {
+  const notifyBtn = e.target.closest("[data-waitlist-venue]");
+  if (notifyBtn && activeDate) {
+    const showKey = `${selectedMovie} | ${notifyBtn.dataset.waitlistVenue} | ${notifyBtn.dataset.waitlistScreen} | ${activeDate} | ${notifyBtn.dataset.waitlistTime}`;
+    notifyBtn.textContent = "Saving…";
+    try {
+      const r = await fetch(`${API_BASE}/waitlist`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ show: showKey })
+      });
+      const d = await r.json();
+      notifyBtn.textContent = "✓ Notifying";
+      notifyBtn.disabled = true;
+      if (window.showToast) window.showToast(d.message || "Added to waitlist!", "success");
+    } catch {
+      notifyBtn.textContent = "🔔 Notify Me";
+    }
+    return;
+  }
+
+  const chip = e.target.closest(".t-chip:not(.heat-sold)");
   if (!chip) return;
 
   /* highlight */
@@ -557,13 +792,36 @@ document.getElementById("proceedBtn").onclick = () => {
   location.href = "seatselection.html";
 };
 
-/* ── FILTER CHIPS (visual only for now) ──────────────────── */
+/* ── FILTER CHIPS (live screen-tag filtering) ────────────── */
 document.querySelectorAll(".filter-chip").forEach(btn => {
   btn.onclick = () => {
     document.querySelectorAll(".filter-chip").forEach(b => b.classList.remove("on"));
     btn.classList.add("on");
+    activeFilter = btn.dataset.filter || "all";
+    renderAllTimings();
   };
 });
+
+/* ── REAL-TIME SOCKET UPDATES FOR HEAT BADGES & WAITLIST ─── */
+(function initLiveVenueSocket() {
+  if (typeof io === "undefined") return;
+  const sock = io(API_BASE.replace("/api", ""));
+  sock.on("connect", () => sock.emit("authenticate", token));
+  let refreshTimer = null;
+  sock.on("showStatsUpdated", () => {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(async () => {
+      if (!activeDate || !allVenues.length) return;
+      await Promise.all(allVenues.map(v => fetchShowData(v.name)));
+      renderAllTimings();
+    }, 300);
+  });
+  sock.on("seatAvailableAlert", ({ show, seat }) => {
+    if (show && show.startsWith(`${selectedMovie} |`) && window.showToast) {
+      window.showToast(`🎟️ Seat ${seat} just opened up for ${selectedMovie}!`, "info", 5500);
+    }
+  });
+})();
 
 /* ── INIT ────────────────────────────────────────────────── */
 loadVenues();
